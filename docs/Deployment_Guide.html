@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RentManager - Complete Deployment Guide</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; background: #f8fafc; }
+        .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+        h1 { color: #1e293b; font-size: 2rem; margin-bottom: 10px; border-bottom: 3px solid #2563eb; padding-bottom: 10px; }
+        h2 { color: #2563eb; font-size: 1.4rem; margin: 30px 0 15px; padding: 8px 12px; background: #eff6ff; border-radius: 8px; border-left: 4px solid #2563eb; }
+        h3 { color: #475569; font-size: 1.1rem; margin: 20px 0 10px; }
+        p { margin-bottom: 12px; color: #475569; }
+        .step { background: white; border-radius: 12px; padding: 20px; margin: 15px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; }
+        .step-number { display: inline-block; background: #2563eb; color: white; width: 32px; height: 32px; border-radius: 50%; text-align: center; line-height: 32px; font-weight: bold; margin-right: 10px; font-size: 14px; }
+        pre { background: #1e293b; color: #e2e8f0; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; margin: 10px 0; }
+        code { font-family: 'Consolas', 'Monaco', monospace; }
+        .inline-code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; color: #dc2626; }
+        .warning { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 12px 16px; margin: 10px 0; }
+        .warning::before { content: "⚠️ Warning: "; font-weight: bold; color: #92400e; }
+        .info { background: #dbeafe; border: 1px solid #3b82f6; border-radius: 8px; padding: 12px 16px; margin: 10px 0; }
+        .info::before { content: "ℹ️ Note: "; font-weight: bold; color: #1e40af; }
+        .success { background: #dcfce7; border: 1px solid #22c55e; border-radius: 8px; padding: 12px 16px; margin: 10px 0; }
+        .success::before { content: "✅ "; }
+        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        th, td { padding: 10px 12px; text-align: left; border: 1px solid #e2e8f0; }
+        th { background: #f8fafc; font-weight: 600; color: #475569; }
+        .credential-box { background: #1e293b; color: #e2e8f0; padding: 20px; border-radius: 10px; margin: 15px 0; }
+        .credential-box h4 { color: #60a5fa; margin-bottom: 10px; }
+        .credential-item { margin: 8px 0; }
+        .credential-label { color: #94a3b8; font-size: 12px; }
+        .credential-value { color: #f1f5f9; font-family: monospace; word-break: break-all; }
+        @media print { body { background: white; } .step { box-shadow: none; border: 1px solid #ccc; } }
+    </style>
+</head>
+<body>
+<div class="container">
+
+<h1>RentManager - Complete Deployment Guide</h1>
+<p>Professional Property & Room Rental Management System</p>
+<p>Version 1.0.0 | Last Updated: July 2026</p>
+
+<h2>Table of Contents</h2>
+<ol>
+    <li>System Overview</li>
+    <li>Prerequisites</li>
+    <li>Database Setup (Supabase)</li>
+    <li>Run Database Migrations</li>
+    <li>Create First Admin Account</li>
+    <li>Deploy to Vercel</li>
+    <li>Post-Deployment Configuration</li>
+    <li>User Guide</li>
+    <li>Administrator Guide</li>
+    <li>Database Backup & Restore</li>
+    <li>Updating the Application</li>
+    <li>Security Checklist</li>
+    <li>Troubleshooting</li>
+</ol>
+
+<h2>1. System Overview</h2>
+<div class="step">
+    <p><strong>RentManager</strong> is a full-stack property management application:</p>
+    <ul style="margin: 10px 0 10px 20px; color: #475569;">
+        <li><strong>Frontend:</strong> React 19 + Vite 8 + Tailwind CSS v4</li>
+        <li><strong>Backend:</strong> Supabase (PostgreSQL, Auth, Storage, RLS)</li>
+        <li><strong>Hosting:</strong> Vercel (CDN, Auto-deploy, SSL)</li>
+        <li><strong>Currency:</strong> Malaysian Ringgit (RM / MYR)</li>
+        <li><strong>Languages:</strong> English & Arabic (RTL support)</li>
+    </ul>
+    <p><strong>Features:</strong> Buildings, Apartments, Rooms, Tenants, Contracts, Payments, Utility Bills (6 types, 3 distribution modes), Invoices, Deposits, Reports (PDF/Excel/CSV), Global Search, Notifications, Admin Dashboard, Role-Based Access Control, Dark Mode, Audit Logs.</p>
+</div>
+
+<h2>2. Prerequisites</h2>
+<div class="step">
+    <p>You need free accounts at:</p>
+    <table>
+        <tr><th>Service</th><th>URL</th><th>Purpose</th></tr>
+        <tr><td>Supabase</td><td>https://app.supabase.com</td><td>Database, Auth, Storage</td></tr>
+        <tr><td>Vercel</td><td>https://vercel.com</td><td>Hosting & Deployment</td></tr>
+        <tr><td>GitHub</td><td>https://github.com</td><td>Code Repository (optional but recommended)</td></tr>
+    </table>
+    <p>You also need <strong>Node.js 18+</strong> installed on your computer.</p>
+</div>
+
+<h2>3. Database Setup (Supabase)</h2>
+
+<div class="step">
+    <h3><span class="step-number">1</span>Create Supabase Project</h3>
+    <ol style="margin: 10px 0 10px 20px;">
+        <li>Go to <a href="https://app.supabase.com">https://app.supabase.com</a> and sign in</li>
+        <li>Click <strong>"New Project"</strong></li>
+        <li>Choose your organization (or create one)</li>
+        <li>Enter project name: <span class="inline-code">rentmanager</span></li>
+        <li>Set a strong database password (save this!)</li>
+        <li>Choose region closest to your users (e.g., Singapore for Malaysia)</li>
+        <li>Click <strong>"Create new project"</strong></li>
+        <li>Wait 1-2 minutes for project to initialize</li>
+    </ol>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">2</span>Get API Credentials</h3>
+    <ol style="margin: 10px 0 10px 20px;">
+        <li>In your Supabase project, go to <strong>Settings → API</strong></li>
+        <li>Copy the <strong>Project URL</strong> (looks like: <span class="inline-code">https://xxxx.supabase.co</span>)</li>
+        <li>Copy the <strong>anon/public key</strong> (long JWT string)</li>
+        <li>Save these - you'll need them for Vercel</li>
+    </ol>
+</div>
+
+<h2>4. Run Database Migrations</h2>
+
+<div class="step">
+    <h3><span class="step-number">1</span>Run Schema (Base Tables)</h3>
+    <p>Go to SQL Editor → New Query → Paste contents of <span class="inline-code">supabase/schema.sql</span> → Run</p>
+    <div class="success">Creates all base tables (users, buildings, apartments, rooms, tenants, contracts, payments, utilities, notifications)</div>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">2</span>Run Business Logic</h3>
+    <p>New Query → Paste contents of <span class="inline-code">supabase/business_logic.sql</span> → Run</p>
+    <div class="success">Creates apartment_stats view, unique constraints, sync triggers, delete protection triggers</div>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">3</span>Run Integration Migration</h3>
+    <p>New Query → Paste contents of <span class="inline-code">supabase/integration_migration.sql</span> → Run</p>
+    <div class="success">Creates audit_logs, expands payment statuses, adds notification RLS, auto-update functions</div>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">4</span>Run Professional Upgrade</h3>
+    <p>New Query → Paste contents of <span class="inline-code">supabase/pro_upgrade.sql</span> → Run</p>
+    <div class="success">Creates deposits, utility_bills, utility_distributions, invoices, tenant_activities tables. Creates apartment_financials and building_financials views. Soft delete triggers, invoice numbering, payment references.</div>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">5</span>Run Production RLS</h3>
+    <p>New Query → Paste contents of <span class="inline-code">supabase/production_rls.sql</span> → Run</p>
+    <div class="success">Sets up proper Row Level Security policies for all tables, storage buckets</div>
+</div>
+
+<div class="warning">Run migrations in the exact order above. Each migration builds on the previous ones.</div>
+
+<h2>5. Create First Admin Account</h2>
+
+<div class="step">
+    <h3><span class="step-number">1</span>Enable Email Auth</h3>
+    <ol style="margin: 10px 0 10px 20px;">
+        <li>In Supabase, go to <strong>Authentication → Providers</strong></li>
+        <li>Ensure <strong>Email</strong> is enabled</li>
+        <li>Optionally: Disable "Confirm email" for testing (Authentication → Settings → Email → Toggle off)</li>
+    </ol>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">2</span>Register First Account</h3>
+    <ol style="margin: 10px 0 10px 20px;">
+        <li>Deploy the app first (see Section 6) or run locally with <span class="inline-code">npm run dev</span></li>
+        <li>Go to the app, click <strong>"Sign Up"</strong></li>
+        <li>Register with your email and password</li>
+        <li>Check your email for verification (if enabled)</li>
+    </ol>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">3</span>Promote to Admin</h3>
+    <p>Go to Supabase → SQL Editor → New Query:</p>
+    <pre><code>-- Replace 'your-email@example.com' with your actual email
+UPDATE users SET role = 'admin'
+WHERE email = 'your-email@example.com';</code></pre>
+    <div class="success">You are now the Super Administrator. Refresh the app - you'll see the "Admin Panel" in the sidebar.</div>
+</div>
+
+<h2>6. Deploy to Vercel</h2>
+
+<div class="step">
+    <h3><span class="step-number">1</span>Option A: Deploy via Vercel CLI</h3>
+    <pre><code># Install Vercel CLI
+npm install -g vercel
+
+# Navigate to project folder
+cd "C:\The collage UTM Malaysia\Third Semster\Object Oriented Programing\slides\new\rental-management"
+
+# Login to Vercel
+vercel login
+
+# Deploy (first time - will ask for config)
+vercel
+
+# When prompted:
+# - Set up and deploy? → Y
+# - Which scope? → Select your account
+# - Link to existing project? → N
+# - Project name? → rentmanager
+# - Directory with code? → ./
+# - Override settings? → N
+
+# Deploy to production
+vercel --prod</code></pre>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">2</span>Option B: Deploy via GitHub (Recommended)</h3>
+    <ol style="margin: 10px 0 10px 20px;">
+        <li>Create a GitHub repository and push your code</li>
+        <li>Go to <a href="https://vercel.com/new">https://vercel.com/new</a></li>
+        <li>Click <strong>"Import Git Repository"</strong></li>
+        <li>Select your GitHub repository</li>
+        <li>Before deploying, click <strong>"Environment Variables"</strong> (see Step 3)</li>
+        <li>Click <strong>"Deploy"</strong></li>
+    </ol>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">3</span>Set Environment Variables</h3>
+    <p>In Vercel Dashboard → Your Project → Settings → Environment Variables, add:</p>
+    <table>
+        <tr><th>Key</th><th>Value</th></tr>
+        <tr><td><span class="inline-code">VITE_SUPABASE_URL</span></td><td>Your Supabase Project URL</td></tr>
+        <tr><td><span class="inline-code">VITE_SUPABASE_ANON_KEY</span></td><td>Your Supabase anon/public key</td></tr>
+    </table>
+    <div class="warning">Set these for Production, Preview, AND Development environments in Vercel.</div>
+</div>
+
+<div class="step">
+    <h3><span class="step-number">4</span>Configure Supabase Auth Redirects</h3>
+    <ol style="margin: 10px 0 10px 20px;">
+        <li>In Supabase → Authentication → URL Configuration</li>
+        <li>Add your Vercel URL to <strong>Redirect URLs</strong>: <span class="inline-code">https://your-project.vercel.app/**</span></li>
+        <li>Set <strong>Site URL</strong> to your Vercel URL</li>
+    </ol>
+</div>
+
+<div class="success">Your website is now live! Visit https://your-project.vercel.app</div>
+
+<h2>7. Post-Deployment Configuration</h2>
+
+<div class="step">
+    <h3>Configure Email Templates (Optional)</h3>
+    <p>Supabase → Authentication → Email Templates → Customize the verification and password reset emails with your branding.</p>
+</div>
+
+<div class="step">
+    <h3>Set Up Database Backups</h3>
+    <p>Supabase free tier includes daily backups. For manual backups:</p>
+    <pre><code># Via Supabase Dashboard
+# Go to Database → Backups → Create backup
+
+# Via Supabase CLI (advanced)
+supabase db dump --db-url postgresql://... > backup.sql</code></pre>
+</div>
+
+<h2>8. User Guide</h2>
+
+<div class="step">
+    <h3>For Regular Users</h3>
+    <table>
+        <tr><th>Feature</th><th>How to Use</th></tr>
+        <tr><td>Registration</td><td>Click "Sign Up" on the login page, enter name/email/password</td></tr>
+        <tr><td>Login</td><td>Enter email and password on the login page</td></tr>
+        <tr><td>Password Reset</td><td>Click "Forgot Password?" on login page, enter email, check inbox</td></tr>
+        <tr><td>Dashboard</td><td>See overview of properties, income, occupancy after login</td></tr>
+        <tr><td>Buildings</td><td>Add buildings with name, address, city</td></tr>
+        <tr><td>Apartments</td><td>Add apartments within buildings with room count, facilities</td></tr>
+        <tr><td>Rooms</td><td>Add rooms within apartments with type, size, rent amount</td></tr>
+        <tr><td>Tenants</td><td>Add tenant information (name, phone, email, ID)</td></tr>
+        <tr><td>Contracts</td><td>Create rental agreements linking tenants to rooms with dates and rent</td></tr>
+        <tr><td>Payments</td><td>Record rent payments, mark as paid, print receipts</td></tr>
+        <tr><td>Utility Bills</td><td>Add bills per apartment, auto-distribute to rooms (equal/manual/%)</td></tr>
+        <tr><td>Reports</td><td>View income, occupancy, tenant reports; export CSV/Excel/PDF</td></tr>
+        <tr><td>Search</td><td>Global search across all data (buildings, rooms, tenants, payments)</td></tr>
+        <tr><td>Language</td><td>Toggle English/Arabic via the globe button in the header</td></tr>
+        <tr><td>Dark Mode</td><td>Settings → Appearance → Toggle dark mode</td></tr>
+    </table>
+</div>
+
+<h2>9. Administrator Guide</h2>
+
+<div class="step">
+    <h3>Admin Dashboard</h3>
+    <p>Access via sidebar → <strong>Admin Panel</strong> (only visible to admin users)</p>
+    <table>
+        <tr><th>Tab</th><th>What You Can Do</th></tr>
+        <tr><td>User Management</td><td>View all users, change roles (admin/manager/staff/user), delete users</td></tr>
+        <tr><td>System Overview</td><td>See entity counts, recent audit logs, recent notifications</td></tr>
+        <tr><td>All Data</td><td>Browse all buildings, apartments, rooms, tenants, contracts, payments, bills, deposits, invoices with export</td></tr>
+        <tr><td>Database Stats</td><td>See table row counts, storage info</td></tr>
+    </table>
+</div>
+
+<div class="step">
+    <h3>User Roles</h3>
+    <table>
+        <tr><th>Role</th><th>Access Level</th><th>Can Do</th></tr>
+        <tr><td><strong>Admin</strong></td><td>Full</td><td>Manage everything + users + admin dashboard</td></tr>
+        <tr><td>Manager</td><td>High</td><td>Manage all properties, tenants, contracts, payments</td></tr>
+        <tr><td>Staff</td><td>Medium</td><td>View all data, limited edits</td></tr>
+        <tr><td>User</td><td>Basic</td><td>Basic property management</td></tr>
+    </table>
+</div>
+
+<h2>10. Database Backup & Restore</h2>
+
+<div class="step">
+    <h3>Automatic Backups</h3>
+    <p>Supabase automatically backs up your database daily (free tier: 7 days retention).</p>
+    <p>Go to Database → Backups in Supabase Dashboard to see available backups.</p>
+</div>
+
+<div class="step">
+    <h3>Manual Backup</h3>
+    <pre><code># Using Supabase Dashboard
+Database → Backups → Create Backup → Name it → Create
+
+# Using Supabase CLI
+supabase db dump --db-url "postgresql://postgres:[password]@db.[project-ref].supabase.co:5432/postgres" > backup_$(date +%Y%m%d).sql</code></pre>
+</div>
+
+<div class="step">
+    <h3>Restore from Backup</h3>
+    <pre><code># Via Supabase Dashboard
+Database → Backups → Select backup → Restore
+
+# Via Supabase CLI
+psql "postgresql://postgres:[password]@db.[project-ref].supabase.co:5432/postgres" < backup_20260728.sql</code></pre>
+</div>
+
+<h2>11. Updating the Application</h2>
+
+<div class="step">
+    <h3>If Using Vercel + GitHub</h3>
+    <pre><code># 1. Make changes locally
+# 2. Test with npm run dev
+# 3. Commit and push
+git add .
+git commit -m "Description of changes"
+git push
+
+# Vercel auto-deploys from GitHub on every push!</code></pre>
+</div>
+
+<div class="step">
+    <h3>If Using Vercel CLI</h3>
+    <pre><code># After making changes
+npm run build
+vercel --prod</code></pre>
+</div>
+
+<div class="step">
+    <h3>Database Migrations</h3>
+    <p>If your update includes database changes:</p>
+    <ol style="margin: 10px 0 10px 20px;">
+        <li>Create a new SQL file in <span class="inline-code">supabase/</span> folder</li>
+        <li>Go to Supabase SQL Editor</li>
+        <li>Paste and run the migration SQL</li>
+        <li>Test the app</li>
+    </ol>
+    <div class="warning">Never modify existing migration files that have already been run. Always create new migration files.</div>
+</div>
+
+<h2>12. Security Checklist</h2>
+
+<div class="step">
+    <table>
+        <tr><th>✅</th><th>Security Measure</th><th>Status</th></tr>
+        <tr><td>✅</td><td>Row Level Security (RLS) enabled on all tables</td><td>production_rls.sql</td></tr>
+        <tr><td>✅</td><td>Authentication required for all routes</td><td>ProtectedRoute component</td></tr>
+        <tr><td>✅</td><td>Role-Based Access Control (RBAC)</td><td>Admin/Manager/Staff/User roles</td></tr>
+        <tr><td>✅</td><td>Admin-only dashboard route</td><td>requiredRole="admin" on /admin</td></tr>
+        <tr><td>✅</td><td>Soft deletes (data preserved)</td><td>deleted_at columns + triggers</td></tr>
+        <tr><td>✅</td><td>Audit logging</td><td>audit_logs table + workflow.js</td></tr>
+        <tr><td>✅</td><td>Password hashing</td><td>Handled by Supabase Auth (bcrypt)</td></tr>
+        <tr><td>✅</td><td>JWT authentication</td><td>Supabase auto-generates JWTs</td></tr>
+        <tr><td>✅</td><td>HTTPS/SSL</td><td>Vercel auto-provisions SSL</td></tr>
+        <tr><td>✅</td><td>SQL injection protection</td><td>Supabase parameterized queries</td></tr>
+        <tr><td>✅</td><td>XSS protection</td><td>React auto-escapes + CSP headers</td></tr>
+        <tr><td>✅</td><td>Email verification</td><td>Configurable in Supabase Auth settings</td></tr>
+        <tr><td>✅</td><td>Password reset flow</td><td>Login page → "Forgot Password?"</td></tr>
+        <tr><td>✅</td><td>Input validation</td><td>Required fields, format validation, duplicate checks</td></tr>
+    </table>
+</div>
+
+<h2>13. Troubleshooting</h2>
+
+<div class="step">
+    <h3>Common Issues</h3>
+    <table>
+        <tr><th>Issue</th><th>Solution</th></tr>
+        <tr><td>Blank page after deploy</td><td>Check Vercel environment variables are set correctly</td></tr>
+        <tr><td>"Invalid API key"</td><td>Ensure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are correct</td></tr>
+        <tr><td>Login not working</td><td>Check Supabase Auth → Settings → Add your Vercel URL to Redirect URLs</td></tr>
+        <tr><td>Data not loading</td><td>Check RLS policies are running. Go to Supabase → Table Editor → Check policies</td></tr>
+        <tr><td>"relation does not exist"</td><td>You haven't run the migration SQL. Run all migrations in order.</td></tr>
+        <tr><td>Admin panel not visible</td><td>Run: UPDATE users SET role = 'admin' WHERE email = 'your@email.com'</td></tr>
+        <tr><td>Dark mode not persisting</td><td>Check browser localStorage is enabled</td></tr>
+    </table>
+</div>
+
+<div class="step">
+    <h3>Useful Supabase URLs</h3>
+    <table>
+        <tr><th>Page</th><th>URL</th></tr>
+        <tr><td>Dashboard</td><td>https://app.supabase.com/project/[your-ref]</td></tr>
+        <tr><td>SQL Editor</td><td>https://app.supabase.com/project/[your-ref]/sql</td></tr>
+        <tr><td>Table Editor</td><td>https://app.supabase.com/project/[your-ref]/editor</td></tr>
+        <tr><td>Auth Settings</td><td>https://app.supabase.com/project/[your-ref]/auth/providers</td></tr>
+        <tr><td>API Docs</td><td>https://app.supabase.com/project/[your-ref]/api</td></tr>
+        <tr><td>Backups</td><td>https://app.supabase.com/project/[your-ref]/database/backups</td></tr>
+    </table>
+</div>
+
+<div class="credential-box">
+    <h4>Quick Reference</h4>
+    <div class="credential-item">
+        <div class="credential-label">Project Files</div>
+        <div class="credential-value">supabase/schema.sql → business_logic.sql → integration_migration.sql → pro_upgrade.sql → production_rls.sql</div>
+    </div>
+    <div class="credential-item">
+        <div class="credential-label">Environment Variables</div>
+        <div class="credential-value">VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY</div>
+    </div>
+    <div class="credential-item">
+        <div class="credential-label">Admin Route</div>
+        <div class="credential-value">/admin (requires role = 'admin')</div>
+    </div>
+    <div class="credential-item">
+        <div class="credential-label">Make Yourself Admin</div>
+        <div class="credential-value">UPDATE users SET role = 'admin' WHERE email = 'your@email.com';</div>
+    </div>
+</div>
+
+</div>
+</body>
+</html>

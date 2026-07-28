@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Property Management System – User Guide</title>
+<style>
+  :root {
+    --primary: #1e40af;
+    --primary-light: #dbeafe;
+    --accent: #2563eb;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: var(--gray-800);
+    line-height: 1.7;
+    font-size: 11pt;
+    background: #fff;
+  }
+
+  @page { margin: 2cm; size: A4; }
+  @media print {
+    body { font-size: 10pt; }
+    .no-print { display: none !important; }
+    .chapter { page-break-before: always; }
+    .chapter:first-of-type { page-break-before: avoid; }
+    .callout { break-inside: avoid; }
+    table { break-inside: avoid; }
+    h2, h3, h4 { break-after: avoid; }
+  }
+
+  .cover {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: linear-gradient(135deg, #1e3a5f 0%, #1e40af 50%, #3b82f6 100%);
+    color: white;
+    padding: 3rem 2rem;
+    page-break-after: always;
+  }
+  .cover-icon { font-size: 4rem; margin-bottom: 1.5rem; opacity: 0.9; }
+  .cover h1 { font-size: 2.5rem; font-weight: 800; margin-bottom: 0.5rem; letter-spacing: -0.02em; }
+  .cover .subtitle { font-size: 1.2rem; opacity: 0.85; margin-bottom: 2rem; }
+  .cover .version { font-size: 0.9rem; opacity: 0.6; margin-top: 3rem; }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 0.4rem 1.2rem;
+    border-radius: 2rem;
+    font-size: 0.85rem;
+    margin-top: 1rem;
+  }
+
+  .toc-page { padding: 3rem 4rem; page-break-after: always; }
+  .toc-page h2 { font-size: 1.8rem; color: var(--primary); margin-bottom: 2rem; border-bottom: 3px solid var(--primary); padding-bottom: 0.5rem; }
+  .toc-list { list-style: none; }
+  .toc-list li { padding: 0.6rem 0; border-bottom: 1px dotted var(--gray-200); display: flex; justify-content: space-between; }
+  .toc-list li a { text-decoration: none; color: var(--gray-700); font-size: 1rem; }
+  .toc-list li a:hover { color: var(--accent); }
+  .toc-list li .num { color: var(--primary); font-weight: 700; margin-right: 0.5rem; }
+  .toc-sub { padding-left: 1.5rem !important; font-size: 0.9rem !important; }
+
+  .chapter { padding: 2rem 4rem; max-width: 900px; margin: 0 auto; }
+  @media (max-width: 960px) { .chapter, .toc-page { padding: 1.5rem 1rem; } }
+
+  h2.chapter-title {
+    font-size: 1.8rem;
+    color: var(--primary);
+    border-bottom: 3px solid var(--primary);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.5rem;
+    margin-top: 1rem;
+  }
+  h3 { font-size: 1.2rem; color: var(--gray-800); margin: 1.5rem 0 0.75rem; }
+  h4 { font-size: 1.05rem; color: var(--gray-700); margin: 1.2rem 0 0.5rem; }
+  p { margin-bottom: 0.8rem; }
+  ul, ol { margin: 0.5rem 0 1rem 1.5rem; }
+  li { margin-bottom: 0.4rem; }
+  strong { color: var(--gray-900); }
+
+  .callout {
+    border-left: 4px solid;
+    padding: 1rem 1.2rem;
+    margin: 1.2rem 0;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.95rem;
+  }
+  .callout-info { border-color: #3b82f6; background: #eff6ff; }
+  .callout-warning { border-color: #f59e0b; background: #fffbeb; }
+  .callout-danger { border-color: #ef4444; background: #fef2f2; }
+  .callout-success { border-color: #22c55e; background: #f0fdf4; }
+  .callout-title { font-weight: 700; margin-bottom: 0.3rem; }
+
+  .screenshot {
+    background: var(--gray-100);
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+    text-align: center;
+  }
+  .screenshot-placeholder {
+    background: white;
+    border: 2px dashed var(--gray-300);
+    border-radius: 6px;
+    padding: 2rem;
+    color: var(--gray-600);
+    font-style: italic;
+  }
+  .screenshot-caption {
+    font-size: 0.85rem;
+    color: var(--gray-600);
+    margin-top: 0.5rem;
+    font-style: italic;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.95rem;
+  }
+  th {
+    background: var(--primary);
+    color: white;
+    padding: 0.7rem 1rem;
+    text-align: left;
+    font-weight: 600;
+  }
+  td {
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--gray-200);
+  }
+  tr:nth-child(even) td { background: var(--gray-50); }
+
+  .step {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    align-items: flex-start;
+  }
+  .step-num {
+    min-width: 2rem;
+    height: 2rem;
+    background: var(--primary);
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+  }
+  .step-content { flex: 1; }
+
+  .workflow-box {
+    background: linear-gradient(135deg, #f0f9ff, #eff6ff);
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 1.2rem;
+    margin: 1rem 0;
+  }
+  .workflow-box h4 { color: var(--primary); margin-top: 0; }
+  .workflow-arrow { text-align: center; color: var(--accent); font-size: 1.2rem; margin: 0.3rem 0; }
+
+  .key-term { font-family: monospace; background: var(--gray-100); padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
+
+  footer {
+    text-align: center;
+    padding: 2rem;
+    color: var(--gray-600);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--gray-200);
+    margin-top: 3rem;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== COVER ===== -->
+<div class="cover">
+  <div class="cover-icon">&#127968;</div>
+  <h1>Property Management System</h1>
+  <div class="subtitle">User Guide &amp; Training Manual</div>
+  <div class="badge">Complete Reference Edition</div>
+  <div class="version">
+    Version 1.0 &bull; 2026<br>
+    RentManager &mdash; Property &amp; Room Rental Management
+  </div>
+</div>
+
+<!-- ===== TABLE OF CONTENTS ===== -->
+<div class="toc-page">
+  <h2>Table of Contents</h2>
+  <ol class="toc-list">
+    <li><a href="#ch1"><span class="num">1.</span> Introduction</a></li>
+    <li class="toc-sub"><a href="#ch1-features">1.1 Main Features</a></li>
+    <li class="toc-sub"><a href="#ch1-audience">1.2 Who Should Use This System</a></li>
+    <li><a href="#ch2"><span class="num">2.</span> Getting Started</a></li>
+    <li class="toc-sub"><a href="#ch2-login">2.1 Logging In</a></li>
+    <li class="toc-sub"><a href="#ch2-logout">2.2 Logging Out</a></li>
+    <li class="toc-sub"><a href="#ch2-password">2.3 Resetting Your Password</a></li>
+    <li><a href="#ch3"><span class="num">3.</span> Dashboard</a></li>
+    <li class="toc-sub"><a href="#ch3-stats">3.1 Understanding Dashboard Statistics</a></li>
+    <li class="toc-sub"><a href="#ch3-charts">3.2 Charts &amp; Graphs</a></li>
+    <li><a href="#ch4"><span class="num">4.</span> Buildings</a></li>
+    <li><a href="#ch5"><span class="num">5.</span> Apartments</a></li>
+    <li><a href="#ch6"><span class="num">6.</span> Rooms</a></li>
+    <li class="toc-sub"><a href="#ch6-status">6.1 Room Statuses Explained</a></li>
+    <li class="toc-sub"><a href="#ch6-capacity">6.2 Room Capacity Rules</a></li>
+    <li><a href="#ch7"><span class="num">7.</span> Tenants</a></li>
+    <li><a href="#ch8"><span class="num">8.</span> Contracts</a></li>
+    <li class="toc-sub"><a href="#ch8-auto">8.1 What Happens Automatically</a></li>
+    <li><a href="#ch9"><span class="num">9.</span> Payments</a></li>
+    <li class="toc-sub"><a href="#ch9-status">9.1 Payment Statuses</a></li>
+    <li class="toc-sub"><a href="#ch9-actions">9.2 Payment Actions</a></li>
+    <li><a href="#ch10"><span class="num">10.</span> Receipts &amp; Invoices</a></li>
+    <li><a href="#ch11"><span class="num">11.</span> Utilities</a></li>
+    <li><a href="#ch12"><span class="num">12.</span> Reports</a></li>
+    <li><a href="#ch13"><span class="num">13.</span> Notifications</a></li>
+    <li><a href="#ch14"><span class="num">14.</span> Search &amp; Filters</a></li>
+    <li><a href="#ch15"><span class="num">15.</span> Common Workflows</a></li>
+    <li><a href="#ch16"><span class="num">16.</span> Business Rules</a></li>
+    <li><a href="#ch17"><span class="num">17.</span> Frequently Asked Questions</a></li>
+    <li><a href="#ch18"><span class="num">18.</span> Best Practices</a></li>
+    <li><a href="#appendix"><span class="num">A.</span> Appendix &amp; Glossary</a></li>
+  </ol>
+</div>
+
+<!-- ===== CHAPTER 1: INTRODUCTION ===== -->
+<div class="chapter" id="ch1">
+  <h2 class="chapter-title">1. Introduction</h2>
+
+  <h3>What is the Property Management System?</h3>
+  <p>The <strong>Property Management System (RentManager)</strong> is a web-based application designed to help property owners, landlords, and property managers efficiently manage their rental properties. It provides a centralized platform to track buildings, apartments, rooms, tenants, contracts, payments, utilities, and financial reports &mdash; all from a single dashboard.</p>
+
+  <h3>Purpose</h3>
+  <p>This system eliminates the need for spreadsheets, paper records, and manual tracking. Every action in the system automatically updates all related data, ensuring your records are always consistent and up-to-date.</p>
+
+  <div class="callout callout-info">
+    <div class="callout-title">&#128161; Key Principle</div>
+    <p>Every action you take automatically updates all related modules. When you create a contract, the room status changes, payments are generated, and the dashboard updates &mdash; all at once.</p>
+  </div>
+
+  <h3 id="ch1-features">1.1 Main Features</h3>
+  <ul>
+    <li><strong>Building &amp; Apartment Management</strong> &mdash; Track properties, floors, and amenities</li>
+    <li><strong>Room Management</strong> &mdash; Monitor room status, rent, and capacity</li>
+    <li><strong>Tenant Management</strong> &mdash; Store tenant information and history</li>
+    <li><strong>Contract Management</strong> &mdash; Create and track rental agreements</li>
+    <li><strong>Automatic Payment Scheduling</strong> &mdash; Payments generated automatically from contracts</li>
+    <li><strong>Payment Tracking</strong> &mdash; Record, track, and manage all payments</li>
+    <li><strong>Receipt Generation</strong> &mdash; Automatic receipts for completed payments</li>
+    <li><strong>Utility Billing</strong> &mdash; Track electricity, water, and internet costs</li>
+    <li><strong>Reports &amp; Analytics</strong> &mdash; Revenue, occupancy, tenant, and contract reports with CSV export</li>
+    <li><strong>Notifications</strong> &mdash; Automatic alerts for expiring contracts, overdue payments, and more</li>
+    <li><strong>Audit Trail</strong> &mdash; Every important action is recorded for accountability</li>
+    <li><strong>Bilingual Support</strong> &mdash; Full English and Arabic with RTL support</li>
+    <li><strong>Currency</strong> &mdash; Malaysian Ringgit (RM) with proper formatting</li>
+  </ul>
+
+  <h3 id="ch1-audience">1.2 Who Should Use This System</h3>
+  <ul>
+    <li><strong>Property Owners</strong> &mdash; To track rental income and occupancy</li>
+    <li><strong>Property Managers</strong> &mdash; To manage day-to-day operations</li>
+    <li><strong>Administrative Staff</strong> &mdash; To record payments and manage tenants</li>
+    <li><strong>Accountants</strong> &mdash; To access financial reports and payment records</li>
+  </ul>
+</div>
+
+<!-- ===== CHAPTER 2: GETTING STARTED ===== -->
+<div class="chapter" id="ch2">
+  <h2 class="chapter-title">2. Getting Started</h2>
+
+  <h3 id="ch2-login">2.1 Logging In</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Open your web browser and navigate to the application URL.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">You will see the login page with fields for <strong>Email</strong> and <strong>Password</strong>.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Enter your registered email address and password.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Click <strong>Sign In</strong>. You will be redirected to the Dashboard.</div></div>
+
+  <div class="callout callout-info">
+    <div class="callout-title">&#128161; Tip</div>
+    <p>You can switch between English and Arabic on the login page by clicking the language toggle button in the top-right corner.</p>
+  </div>
+
+  <h3 id="ch2-logout">2.2 Logging Out</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Click <strong>Logout</strong> in the sidebar navigation menu (at the bottom).</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">You will be redirected to the login page. Your session has ended.</div></div>
+
+  <h3 id="ch2-password">2.3 Resetting Your Password</h3>
+  <p>To change your password:</p>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Settings</strong> from the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click the <strong>Security</strong> tab.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Enter your current password, new password, and confirm the new password.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Click <strong>Update Password</strong>.</div></div>
+
+  <div class="callout callout-warning">
+    <div class="callout-title">&#9888;&#65039; Important</div>
+    <p>Your email address cannot be changed from the Settings page. Contact your system administrator if you need to update your email.</p>
+  </div>
+</div>
+
+<!-- ===== CHAPTER 3: DASHBOARD ===== -->
+<div class="chapter" id="ch3">
+  <h2 class="chapter-title">3. Dashboard</h2>
+  <p>The Dashboard is the first page you see after logging in. It provides a real-time overview of your entire property portfolio. All data is calculated from live database records and updates automatically.</p>
+
+  <div class="screenshot">
+    <div class="screenshot-placeholder">&#128247; Dashboard Screenshot<br>Shows stat cards in a grid layout with charts below</div>
+    <div class="screenshot-caption">Figure 3.1: The Dashboard displays key metrics at a glance</div>
+  </div>
+
+  <h3 id="ch3-stats">3.1 Understanding Dashboard Statistics</h3>
+
+  <table>
+    <tr><th>Statistic</th><th>Description</th><th>How It's Calculated</th></tr>
+    <tr><td><strong>Buildings</strong></td><td>Total number of buildings in the system</td><td>Count of all records in the Buildings table</td></tr>
+    <tr><td><strong>Apartments</strong></td><td>Total number of apartments across all buildings</td><td>Count of all records in the Apartments table</td></tr>
+    <tr><td><strong>Total Rooms</strong></td><td>All rooms in the system</td><td>Count of all records in the Rooms table</td></tr>
+    <tr><td><strong>Occupied Rooms</strong></td><td>Rooms currently rented out</td><td>Rooms with status = "Occupied"</td></tr>
+    <tr><td><strong>Available Rooms</strong></td><td>Rooms ready for new tenants</td><td>Rooms with status = "Available"</td></tr>
+    <tr><td><strong>Occupancy Rate</strong></td><td>Percentage of rooms that are occupied</td><td>(Occupied / Total Rooms) &times; 100%</td></tr>
+    <tr><td><strong>Total Tenants</strong></td><td>Number of registered tenants</td><td>Count of all records in the Tenants table</td></tr>
+    <tr><td><strong>Active Contracts</strong></td><td>Currently active rental agreements</td><td>Contracts with status = "Active"</td></tr>
+    <tr><td><strong>Expiring Soon</strong></td><td>Contracts expiring within 30 days</td><td>Active contracts with end date within 30 days</td></tr>
+    <tr><td><strong>Monthly Income</strong></td><td>Revenue collected this month</td><td>Sum of "Paid" payments for the current month</td></tr>
+    <tr><td><strong>Expected Revenue</strong></td><td>Total revenue (collected + outstanding)</td><td>All paid + pending + overdue payments</td></tr>
+    <tr><td><strong>Collected Revenue</strong></td><td>Total payments received to date</td><td>Sum of all "Paid" payments</td></tr>
+    <tr><td><strong>Outstanding Revenue</strong></td><td>Money still owed by tenants</td><td>Sum of pending + overdue payments</td></tr>
+    <tr><td><strong>Overdue Payments</strong></td><td>Payments past their due date</td><td>Payments with status = "Overdue"</td></tr>
+    <tr><td><strong>Pending Payments</strong></td><td>Payments awaiting collection</td><td>Payments with status = "Pending"</td></tr>
+    <tr><td><strong>Unpaid Utilities</strong></td><td>Utility bills not yet paid</td><td>Sum of unpaid utility bills</td></tr>
+  </table>
+
+  <h3 id="ch3-charts">3.2 Charts &amp; Graphs</h3>
+  <h4>Monthly Income Bar Chart</h4>
+  <p>Displays the last 6 months of collected revenue. Each bar represents the total amount of "Paid" payments for that month. This helps you identify revenue trends and seasonal patterns.</p>
+
+  <h4>Payment Status Pie Chart</h4>
+  <p>Shows the distribution of all payments by status (Paid, Pending, Late). This gives you a quick visual summary of your collection performance.</p>
+
+  <div class="callout callout-success">
+    <div class="callout-title">&#9989; Auto-Refresh</div>
+    <p>The dashboard data is always live. Whenever you create a contract, record a payment, or make any change, the dashboard statistics update automatically when you return to it.</p>
+  </div>
+</div>
+
+<!-- ===== CHAPTER 4: BUILDINGS ===== -->
+<div class="chapter" id="ch4">
+  <h2 class="chapter-title">4. Buildings</h2>
+  <p>Buildings are the top level of your property hierarchy. Each building contains apartments, and each apartment contains rooms.</p>
+
+  <h3>Creating a Building</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Buildings</strong> in the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click the <strong>Add Building</strong> button (top-right).</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Fill in the required fields: <strong>Building Name</strong>, <strong>Address</strong>, and <strong>City</strong>.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Optionally add <strong>Notes</strong> for additional information.</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Click <strong>Create</strong>.</div></div>
+
+  <h3>Editing a Building</h3>
+  <p>Click the <strong>pencil icon</strong> (&#9998;) next to any building to edit its name, address, city, or notes.</p>
+
+  <h3>Deleting a Building</h3>
+  <p>Click the <strong>trash icon</strong> (&#128465;) next to a building. You will be asked to confirm.</p>
+
+  <div class="callout callout-warning">
+    <div class="callout-title">&#9888;&#65039; Business Rule</div>
+    <p>You <strong>cannot delete a building</strong> that still contains apartments. You must delete all apartments in the building first. This prevents accidental data loss.</p>
+  </div>
+
+  <h3>Searching Buildings</h3>
+  <p>Use the search bar at the top of the table to quickly find buildings by name, address, or city.</p>
+</div>
+
+<!-- ===== CHAPTER 5: APARTMENTS ===== -->
+<div class="chapter" id="ch5">
+  <h2 class="chapter-title">5. Apartments</h2>
+  <p>Apartments are units within buildings. Each apartment has a configurable number of rooms, bathrooms, and amenity options.</p>
+
+  <h3>Creating an Apartment</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Apartments</strong> in the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click <strong>Add Apartment</strong>.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Select the <strong>Building</strong> this apartment belongs to.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Enter the <strong>Apartment Number</strong> (must be unique within the building).</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Set the <strong>Floor Number</strong> and <strong>Number of Rooms</strong> (this is the maximum rooms this apartment can have).</div></div>
+  <div class="step"><div class="step-num">6</div><div class="step-content">Set <strong>Bathrooms</strong> and toggle amenities (Electricity, Water, Internet, Furnished).</div></div>
+  <div class="step"><div class="step-num">7</div><div class="step-content">Click <strong>Create</strong>.</div></div>
+
+  <h3>Apartment Capacity</h3>
+  <p>The <strong>Number of Rooms</strong> field defines the maximum number of rooms that can be created in this apartment. For example, if you set it to 3, you can only create up to 3 rooms. This prevents configuration errors.</p>
+
+  <div class="callout callout-info">
+    <div class="callout-title">&#128161; Tip</div>
+    <p>When editing an apartment, you <strong>cannot reduce</strong> the number of rooms below the current count of configured rooms. For example, if an apartment has 3 rooms already, you cannot reduce the capacity to 2. You must remove rooms first.</p>
+  </div>
+
+  <h3>Deleting an Apartment</h3>
+  <p>You <strong>cannot delete</strong> an apartment that contains rooms or utility records. Remove all rooms and utility records first.</p>
+</div>
+
+<!-- ===== CHAPTER 6: ROOMS ===== -->
+<div class="chapter" id="ch6">
+  <h2 class="chapter-title">6. Rooms</h2>
+  <p>Rooms are the individual rentable units within apartments. Each room has a type, size, monthly rent, and status.</p>
+
+  <h3>Creating a Room</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Rooms</strong> in the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click <strong>Add Room</strong>.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Select an <strong>Apartment</strong>. Apartments that are full will show "FULL" and cannot be selected.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Enter the <strong>Room Number</strong> (must be unique within the apartment).</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Select the <strong>Room Type</strong> (Master, Medium, or Small).</div></div>
+  <div class="step"><div class="step-num">6</div><div class="step-content">Enter the <strong>Monthly Rent</strong> in RM.</div></div>
+  <div class="step"><div class="step-num">7</div><div class="step-content">Click <strong>Create</strong>.</div></div>
+
+  <h3 id="ch6-status">6.1 Room Statuses Explained</h3>
+  <table>
+    <tr><th>Status</th><th>Color</th><th>Meaning</th></tr>
+    <tr><td><strong>Available</strong></td><td style="color:#16a34a">&#9679; Green</td><td>Room is vacant and ready for a new tenant. Can be assigned via a contract.</td></tr>
+    <tr><td><strong>Occupied</strong></td><td style="color:#dc2626">&#9679; Red</td><td>Room is currently rented. Managed automatically by the Contracts module.</td></tr>
+    <tr><td><strong>Reserved</strong></td><td style="color:#d97706">&#9679; Yellow</td><td>Room is held for a future tenant. Not available for new contracts.</td></tr>
+    <tr><td><strong>Maintenance</strong></td><td style="color:#6b7280">&#9679; Gray</td><td>Room is undergoing maintenance or repairs. Not available for rent.</td></tr>
+  </table>
+
+  <div class="callout callout-info">
+    <div class="callout-title">&#128161; Automatic Status Management</div>
+    <p>Room status is managed automatically by the system. When you create a contract, the room status changes to <strong>Occupied</strong>. When a contract is terminated or expires, the room status returns to <strong>Available</strong>. You can manually set a room to <strong>Maintenance</strong> only.</p>
+  </div>
+
+  <h3 id="ch6-capacity">6.2 Room Capacity Rules</h3>
+  <p>Each apartment has a pre-configured maximum number of rooms. The system enforces this:</p>
+  <ul>
+    <li>When adding a room, the apartment dropdown shows <code>(2/3 rooms)</code> indicating 2 of 3 slots are filled.</li>
+    <li>When an apartment is full, it shows <strong>FULL</strong> and cannot be selected.</li>
+    <li>This prevents configuration errors and keeps your data organized.</li>
+  </ul>
+</div>
+
+<!-- ===== CHAPTER 7: TENANTS ===== -->
+<div class="chapter" id="ch7">
+  <h2 class="chapter-title">7. Tenants</h2>
+  <p>The Tenants module stores information about the people renting your rooms. Each tenant has a profile with contact details, identification, and emergency contact information.</p>
+
+  <h3>Adding a Tenant</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Tenants</strong> in the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click <strong>Add Tenant</strong>.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Enter the <strong>Full Name</strong> and <strong>Phone Number</strong> (required).</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Optionally enter Email, Nationality, ID/Passport Number, and Emergency Contact.</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Click <strong>Create</strong>.</div></div>
+
+  <div class="callout callout-warning">
+    <div class="callout-title">&#9888;&#65039; Unique Constraints</div>
+    <p>Each phone number and email address can only be used once. If you try to create a tenant with a duplicate phone or email, the system will show an error message.</p>
+  </div>
+
+  <h3>Viewing Tenant Details</h3>
+  <p>Click the <strong>person icon</strong> (&#128100;) next to any tenant to view their full profile including registration date and notes.</p>
+
+  <h3>Deleting a Tenant</h3>
+  <p>You <strong>cannot delete</strong> a tenant who has an active contract. Terminate their contract first, then delete the tenant record.</p>
+</div>
+
+<!-- ===== CHAPTER 8: CONTRACTS ===== -->
+<div class="chapter" id="ch8">
+  <h2 class="chapter-title">8. Contracts</h2>
+  <p>Contracts are the core of the system. A contract links a tenant to a room for a specific period at a specific rent. Creating a contract triggers a cascade of automatic updates across the entire system.</p>
+
+  <h3>Creating a Contract</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Contracts</strong> in the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click <strong>Add Contract</strong>.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Select a <strong>Tenant</strong>. Tenants who already have an active contract are disabled.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Select an <strong>Available Room</strong>. Only rooms with status "Available" are shown. Occupied and maintenance rooms are hidden.</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Set the <strong>Start Date</strong> and <strong>End Date</strong>. The end date must be after the start date.</div></div>
+  <div class="step"><div class="step-num">6</div><div class="step-content">The <strong>Monthly Rent</strong> auto-fills from the room's configured rent. You can adjust it if needed.</div></div>
+  <div class="step"><div class="step-num">7</div><div class="step-content">Optionally enter a <strong>Deposit Amount</strong>.</div></div>
+  <div class="step"><div class="step-num">8</div><div class="step-content">Review the auto-generation preview box that shows what will happen.</div></div>
+  <div class="step"><div class="step-num">9</div><div class="step-content">Click <strong>Create Contract</strong>.</div></div>
+
+  <h3 id="ch8-auto">8.1 What Happens Automatically When You Create a Contract</h3>
+
+  <div class="workflow-box">
+    <h4>Automatic Workflow Chain</h4>
+    <p>When you click "Create Contract", the following happens instantly:</p>
+    <ol style="margin-left:1rem">
+      <li><strong>Room Status</strong> changes from "Available" to "Occupied"</li>
+      <li><strong>Payment Schedule</strong> is generated for every month of the contract duration</li>
+      <li><strong>Audit Log</strong> records who created the contract and when</li>
+      <li><strong>Notification</strong> is generated confirming the contract creation</li>
+      <li><strong>Dashboard</strong> statistics update immediately</li>
+      <li><strong>Reports</strong> reflect the new contract and occupancy data</li>
+    </ol>
+  </div>
+
+  <h3>Terminating a Contract</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">In the Contracts list, click the <strong>stop icon</strong> (&#9209;) next to an active contract.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Optionally enter a <strong>reason</strong> for termination.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Click <strong>Terminate Contract</strong>.</div></div>
+
+  <div class="callout callout-info">
+    <div class="callout-title">&#128161; What Happens on Termination</div>
+    <p>Terminating a contract automatically: sets the room status back to "Available", cancels all pending future payments for that contract, creates an audit log entry, and generates a notification.</p>
+  </div>
+
+  <h3>Expiring Contracts</h3>
+  <p>The system automatically checks for contracts that have passed their end date and marks them as "Expired". This happens when you open the Contracts page. Expired contracts also free up their rooms.</p>
+</div>
+
+<!-- ===== CHAPTER 9: PAYMENTS ===== -->
+<div class="chapter" id="ch9">
+  <h2 class="chapter-title">9. Payments</h2>
+  <p>The Payments module tracks all rental payments. When a contract is created, payments are automatically generated for each month. You can then mark them as paid, track overdue payments, and manage the entire billing cycle.</p>
+
+  <h3>Viewing Payments</h3>
+  <p>Navigate to <strong>Payments</strong> in the sidebar. The table shows all payment records with tenant, room, month, amount, date, and status. Use the filter buttons at the top to view payments by status.</p>
+
+  <h3 id="ch9-status">9.1 Payment Statuses</h3>
+  <table>
+    <tr><th>Status</th><th>Description</th><th>Who Sets It</th></tr>
+    <tr><td><strong>Pending</strong></td><td>Payment is due but not yet received</td><td>Auto-generated when contract is created</td></tr>
+    <tr><td><strong>Paid</strong></td><td>Payment has been received in full</td><td>Set when you mark a payment as paid</td></tr>
+    <tr><td><strong>Overdue</strong></td><td>Payment is past its due date</td><td>Auto-set when a pending payment passes its billing month</td></tr>
+    <tr><td><strong>Partially Paid</strong></td><td>Only a portion of the payment was received</td><td>Set manually when recording a partial payment</td></tr>
+    <tr><td><strong>Cancelled</strong></td><td>Payment was cancelled (e.g., contract terminated)</td><td>Auto-set when a contract is terminated</td></tr>
+    <tr><td><strong>Refunded</strong></td><td>Payment was refunded to the tenant</td><td>Set manually by admin</td></tr>
+  </table>
+
+  <h3 id="ch9-actions">9.2 Payment Actions</h3>
+  <table>
+    <tr><th>Status</th><th>Available Actions</th></tr>
+    <tr><td>Pending</td><td><strong>Mark as Paid</strong> (green checkmark), Edit, Delete</td></tr>
+    <tr><td>Paid</td><td><strong>Print Receipt</strong>, Edit</td></tr>
+    <tr><td>Overdue</td><td><strong>Mark as Paid</strong>, Edit, Delete</td></tr>
+    <tr><td>Cancelled / Refunded</td><td>Delete</td></tr>
+  </table>
+
+  <h3>Recording a Payment Manually</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Click <strong>Record Payment</strong>.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Select the <strong>Contract</strong>. Only active contracts are shown.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">The amount auto-fills from the contract's monthly rent.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Select the <strong>Status</strong> (Pending, Paid, Partial, etc.).</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Set the <strong>Payment Month</strong> and <strong>Payment Date</strong>.</div></div>
+  <div class="step"><div class="step-num">6</div><div class="step-content">Click <strong>Create</strong>.</div></div>
+
+  <div class="callout callout-success">
+    <div class="callout-title">&#9989; Quick Pay</div>
+    <p>For pending payments, click the green checkmark icon in the actions column. This opens a confirmation dialog showing payment details. Click "Confirm Payment" to instantly mark it as paid and generate a receipt.</p>
+  </div>
+</div>
+
+<!-- ===== CHAPTER 10: RECEIPTS & INVOICES ===== -->
+<div class="chapter" id="ch10">
+  <h2 class="chapter-title">10. Receipts &amp; Invoices</h2>
+
+  <h3>Generating a Receipt</h3>
+  <p>When a payment is marked as "Paid", a receipt is automatically generated. Each receipt includes:</p>
+  <ul>
+    <li><strong>Receipt Number</strong> &mdash; A unique identifier (e.g., RCV-A1B2C3D4)</li>
+    <li><strong>Date</strong> &mdash; When the payment was processed</li>
+    <li><strong>Tenant Name</strong> &mdash; Who made the payment</li>
+    <li><strong>Room Number</strong> &mdash; Which room the payment is for</li>
+    <li><strong>Billing Period</strong> &mdash; The month/year the payment covers</li>
+    <li><strong>Amount Paid</strong> &mdash; The exact amount in RM</li>
+  </ul>
+
+  <h3>Printing a Receipt</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">In the Payments table, find the paid payment.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click the <strong>printer icon</strong> (&#128424;) in the actions column.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">A formatted receipt will open in a new view.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Click <strong>Print</strong> to print it or use your browser's print function (Ctrl+P) to save as PDF.</div></div>
+
+  <div class="callout callout-info">
+    <div class="callout-title">&#128161; Tip</div>
+    <p>Receipts display in a clean, professional format suitable for tenants and accounting records. The receipt includes the RentManager branding and all payment details.</p>
+  </div>
+</div>
+
+<!-- ===== CHAPTER 11: UTILITIES ===== -->
+<div class="chapter" id="ch11">
+  <h2 class="chapter-title">11. Utilities</h2>
+  <p>The Utilities module tracks monthly utility bills (electricity, water, and internet) for each apartment.</p>
+
+  <h3>Recording a Utility Bill</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Utilities</strong> in the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Click <strong>Add Utility Bill</strong>.</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Select the <strong>Apartment</strong> and <strong>Billing Month</strong>.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Enter costs for <strong>Electricity</strong>, <strong>Water</strong>, and <strong>Internet</strong>. The total auto-calculates.</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Check <strong>Mark as Paid</strong> if the bill has been paid.</div></div>
+  <div class="step"><div class="step-num">6</div><div class="step-content">Click <strong>Create</strong>.</div></div>
+
+  <div class="callout callout-info">
+    <div class="callout-title">&#128161; Filtering</div>
+    <p>Use the building filter dropdown at the top to view utility bills for a specific building only.</p>
+  </div>
+</div>
+
+<!-- ===== CHAPTER 12: REPORTS ===== -->
+<div class="chapter" id="ch12">
+  <h2 class="chapter-title">12. Reports</h2>
+  <p>The Reports module provides four types of reports, each with detailed data tables, summary statistics, and CSV export capability.</p>
+
+  <h3>Report Types</h3>
+  <table>
+    <tr><th>Report</th><th>What It Shows</th><th>Key Metrics</th></tr>
+    <tr><td><strong>Monthly Income</strong></td><td>All payments for the selected month</td><td>Total Income, Pending count, Late count</td></tr>
+    <tr><td><strong>Occupancy</strong></td><td>Room status distribution</td><td>Total Rooms, Occupied, Available, Occupancy Rate %</td></tr>
+    <tr><td><strong>Tenants</strong></td><td>All registered tenants</td><td>Name, Phone, Email, Nationality</td></tr>
+    <tr><td><strong>Contracts</strong></td><td>All contracts</td><td>Tenant, Room, Dates, Rent, Status</td></tr>
+  </table>
+
+  <h3>Using Reports</h3>
+  <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Reports</strong> in the sidebar.</div></div>
+  <div class="step"><div class="step-num">2</div><div class="step-content">Select the report type by clicking the tabs (Income, Occupancy, Tenants, Contracts).</div></div>
+  <div class="step"><div class="step-num">3</div><div class="step-content">Use the <strong>month picker</strong> to filter data by a specific month (for Income and Occupancy reports).</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Click <strong>Export CSV</strong> to download the data as a spreadsheet file.</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Click <strong>Print</strong> to print the report or save as PDF.</div></div>
+</div>
+
+<!-- ===== CHAPTER 13: NOTIFICATIONS ===== -->
+<div class="chapter" id="ch13">
+  <h2 class="chapter-title">13. Notifications</h2>
+  <p>The system automatically generates notifications for important events. You can view notifications by clicking the <strong>bell icon</strong> (&#128276;) in the top header bar.</p>
+
+  <h3>Notification Types</h3>
+  <table>
+    <tr><th>Type</th><th>Icon Color</th><th>Examples</th></tr>
+    <tr><td><strong>Success</strong></td><td style="color:#16a34a">&#9679; Green</td><td>Contract created, Payment received</td></tr>
+    <tr><td><strong>Info</strong></td><td style="color:#3b82f6">&#9679; Blue</td><td>Payment recorded</td></tr>
+    <tr><td><strong>Warning</strong></td><td style="color:#f59e0b">&#9679; Yellow</td><td>Contract expiring soon (30 days), Contract terminated</td></tr>
+    <tr><td><strong>Danger</strong></td><td style="color:#ef4444">&#9679; Red</td><td>Contract expired, Overdue payment</td></tr>
+  </table>
+
+  <h3>Managing Notifications</h3>
+  <ul>
+    <li>The <strong>red badge</strong> on the bell icon shows the number of unread notifications.</li>
+    <li>Click a notification to mark it as read and navigate to the relevant page.</li>
+    <li>Click <strong>"Mark all read"</strong> to clear all unread badges.</li>
+    <li>Notifications auto-refresh every 30 seconds.</li>
+  </ul>
+
+  <h3>Auto-Generated Notifications</h3>
+  <ul>
+    <li>Contract created &rarr; "New Contract Created"</li>
+    <li>Contract terminated &rarr; "Contract Terminated"</li>
+    <li>Contract expired &rarr; "Contract Expired"</li>
+    <li>Contract expiring within 30 days &rarr; "Contract Expiring Soon"</li>
+    <li>Payment received &rarr; "Payment Received"</li>
+    <li>Payment recorded &rarr; "Payment Recorded"</li>
+  </ul>
+</div>
+
+<!-- ===== CHAPTER 14: SEARCH & FILTERS ===== -->
+<div class="chapter" id="ch14">
+  <h2 class="chapter-title">14. Search &amp; Filters</h2>
+
+  <h3>Global Search</h3>
+  <p>The search bar in the header allows you to search across the current page's data. As you type, the table filters in real-time.</p>
+
+  <h3>Page-Specific Filters</h3>
+  <table>
+    <tr><th>Page</th><th>Available Filters</th></tr>
+    <tr><td>Rooms</td><td>Building filter, Status filter</td></tr>
+    <tr><td>Payments</td><td>Status filter buttons (All, Pending, Paid, Overdue, Cancelled)</td></tr>
+    <tr><td>Utilities</td><td>Building filter</td></tr>
+  </table>
+
+  <h3>Search Tips</h3>
+  <ul>
+    <li>Search is <strong>case-insensitive</strong> &mdash; "john" finds "John Smith"</li>
+    <li>Search works across <strong>multiple fields</strong> &mdash; searching "101" finds room 101, apartment 101, etc.</li>
+    <li>Combine filters with search for precise results (e.g., filter by "Available" status then search for a building name)</li>
+  </ul>
+</div>
+
+<!-- ===== CHAPTER 15: COMMON WORKFLOWS ===== -->
+<div class="chapter" id="ch15">
+  <h2 class="chapter-title">15. Common Workflows</h2>
+
+  <h3>Workflow 1: Complete Setup &mdash; From Building to First Payment</h3>
+  <div class="workflow-box">
+    <p><strong>Scenario:</strong> You have a new building and need to set up everything from scratch.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 1:</strong> Create a <strong>Building</strong> &mdash; Go to Buildings &rarr; Add Building &rarr; Enter name, address, city</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 2:</strong> Create an <strong>Apartment</strong> &mdash; Go to Apartments &rarr; Add Apartment &rarr; Select building, set room count</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 3:</strong> Create <strong>Rooms</strong> &mdash; Go to Rooms &rarr; Add Room &rarr; Select apartment, set rent &amp; type</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 4:</strong> Add a <strong>Tenant</strong> &mdash; Go to Tenants &rarr; Add Tenant &rarr; Enter name, phone, details</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 5:</strong> Create a <strong>Contract</strong> &mdash; Go to Contracts &rarr; Add Contract &rarr; Select tenant &amp; room, set dates. This auto-generates payments!</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 6:</strong> <strong>Payment is auto-generated.</strong> Go to Payments &rarr; Click the green checkmark to mark as paid &rarr; Print receipt.</p>
+  </div>
+
+  <h3>Workflow 2: Ending a Tenancy</h3>
+  <div class="workflow-box">
+    <p><strong>Scenario:</strong> A tenant is moving out and you need to free up the room.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 1:</strong> Go to Contracts &rarr; Find the active contract for this tenant.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 2:</strong> Click the <strong>stop icon</strong> (&#9209;) &rarr; Enter reason (e.g., "Tenant moving out") &rarr; Click Terminate.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Result:</strong> Room status automatically changes to "Available". Pending payments are cancelled. Audit log is created. Notification is generated.</p>
+  </div>
+
+  <h3>Workflow 3: Recording Monthly Rent</h3>
+  <div class="workflow-box">
+    <p><strong>Scenario:</strong> A tenant pays their monthly rent.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 1:</strong> Go to Payments &rarr; Filter by "Pending" to see unpaid bills.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 2:</strong> Find the payment for this tenant &rarr; Click the green checkmark &#10003;</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 3:</strong> Confirm in the dialog &rarr; Status changes to "Paid".</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 4:</strong> Click the printer icon to print a receipt for the tenant.</p>
+  </div>
+
+  <h3>Workflow 4: Handling Overdue Payments</h3>
+  <div class="workflow-box">
+    <p><strong>Scenario:</strong> A tenant hasn't paid and the payment is now overdue.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 1:</strong> The system automatically marks pending payments as "Overdue" when they pass their billing month.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 2:</strong> Go to Payments &rarr; Filter by "Overdue" to see all late payments.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 3:</strong> Contact the tenant. When they pay, click the green checkmark to mark as paid.</p>
+    <div class="workflow-arrow">&#11015;</div>
+    <p><strong>Step 4:</strong> Or, if recording a partial payment: click Edit &rarr; Change amount &rarr; Set status to "Partially Paid".</p>
+  </div>
+</div>
+
+<!-- ===== CHAPTER 16: BUSINESS RULES ===== -->
+<div class="chapter" id="ch16">
+  <h2 class="chapter-title">16. Business Rules</h2>
+  <p>The system enforces data integrity through a set of business rules. These rules prevent invalid operations and ensure your data stays accurate.</p>
+
+  <table>
+    <tr><th>Rule</th><th>Why It Exists</th></tr>
+    <tr><td>You cannot add more rooms than an apartment's capacity</td><td>Prevents configuration errors. Each apartment has a pre-set maximum number of rooms.</td></tr>
+    <tr><td>You cannot create a contract for an occupied room</td><td>Prevents double-booking. Only available rooms can be rented.</td></tr>
+    <tr><td>You cannot create a contract for a tenant who already has an active contract</td><td>Ensures each tenant has one active rental agreement at a time.</td></tr>
+    <tr><td>End date must be after start date</td><td>Prevents logically invalid contracts.</td></tr>
+    <tr><td>Monthly rent must be greater than zero</td><td>Ensures all contracts have valid financial terms.</td></tr>
+    <tr><td>Payments can only be recorded for active contracts</td><td>Prevents orphaned payment records for expired or cancelled contracts.</td></tr>
+    <tr><td>Rooms under maintenance cannot be rented</td><td>Maintenance rooms are excluded from the available rooms list in contract creation.</td></tr>
+    <tr><td>Cannot delete a building with apartments</td><td>Prevents cascading data loss. Remove apartments first.</td></tr>
+    <tr><td>Cannot delete an apartment with rooms</td><td>Prevents orphaned room records. Remove rooms first.</td></tr>
+    <tr><td>Cannot delete a room with an active contract</td><td>Ensures active rental agreements are honored. Terminate the contract first.</td></tr>
+    <tr><td>Cannot delete a tenant with an active contract</td><td>Maintains the tenant-contract relationship integrity.</td></tr>
+    <tr><td>Cannot reduce apartment room count below existing rooms</td><td>Prevents invalid configuration that would leave orphaned rooms.</td></tr>
+    <tr><td>Duplicate phone/email not allowed for tenants</td><td>Ensures each tenant has unique contact information.</td></tr>
+    <tr><td>Duplicate billing period not allowed per contract</td><td>Prevents double-billing for the same month.</td></tr>
+  </table>
+
+  <div class="callout callout-danger">
+    <div class="callout-title">&#10060; What If You See an Error?</div>
+    <p>If the system prevents an action, read the error message carefully. It will tell you exactly what to do. For example: "Cannot delete room: it has an active contract" means you need to terminate the contract first.</p>
+  </div>
+</div>
+
+<!-- ===== CHAPTER 17: FAQ ===== -->
+<div class="chapter" id="ch17">
+  <h2 class="chapter-title">17. Frequently Asked Questions</h2>
+
+  <h3>Why can't I create another room?</h3>
+  <p>The apartment has reached its configured room capacity. Each apartment has a maximum number of rooms set when it was created. You would need to edit the apartment and increase the "Number of Rooms" value, or remove an existing room.</p>
+
+  <h3>Why can't I select a specific room when creating a contract?</h3>
+  <p>The room is either occupied (has an active contract), under maintenance, or reserved. Only rooms with "Available" status can be selected for new contracts.</p>
+
+  <h3>Why is the "Mark as Paid" button not showing?</h3>
+  <p>The payment is not in "Pending" or "Overdue" status. Only pending and overdue payments can be marked as paid. Check the payment's current status in the table.</p>
+
+  <h3>Why can't I delete this tenant?</h3>
+  <p>The tenant has an active contract. You must terminate their contract first. Once terminated, you can delete the tenant record.</p>
+
+  <h3>How do I end a contract?</h3>
+  <p>Go to Contracts, find the active contract, and click the stop icon (&#9209;). Enter a reason and confirm. The room will automatically become available again.</p>
+
+  <h3>How do I print an invoice or receipt?</h3>
+  <p>Go to Payments, find the paid payment, and click the printer icon (&#128424;). A formatted receipt will open. Use your browser's print function (Ctrl+P) to print or save as PDF.</p>
+
+  <h3>Why are there duplicate payment records?</h3>
+  <p>The system prevents duplicate billing periods for the same contract. If you see this message, a payment already exists for that month. Check the existing payment record.</p>
+
+  <h3>Can I change the monthly rent on an existing contract?</h3>
+  <p>Yes. Edit the contract and update the monthly rent value. Note that this does not retroactively change already-generated payments &mdash; only affects future payments if the schedule is regenerated.</p>
+
+  <h3>What happens when a contract expires?</h3>
+  <p>When you open the Contracts page, the system automatically checks for expired contracts and marks them as "Expired". The room status changes to "Available", pending future payments are cancelled, and notifications are generated.</p>
+
+  <h3>How is the occupancy rate calculated?</h3>
+  <p>Occupancy Rate = (Number of Occupied Rooms / Total Number of Rooms) &times; 100%. For example, if you have 20 rooms and 16 are occupied, the occupancy rate is 80%.</p>
+
+  <h3>Can I switch between English and Arabic?</h3>
+  <p>Yes. Click the language toggle button (Globe icon) in the header. The entire interface will switch languages, including right-to-left (RTL) layout for Arabic.</p>
+
+  <h3>Are my data safe?</h3>
+  <p>All data is stored securely in Supabase (PostgreSQL cloud database). Row Level Security is enabled, meaning only authenticated users can access the data. All actions are audit-logged for accountability.</p>
+</div>
+
+<!-- ===== CHAPTER 18: BEST PRACTICES ===== -->
+<div class="chapter" id="ch18">
+  <h2 class="chapter-title">18. Best Practices</h2>
+
+  <h3>Data Entry</h3>
+  <ul>
+    <li><strong>Be consistent</strong> &mdash; Use the same format for apartment numbers, room numbers, and names.</li>
+    <li><strong>Enter complete information</strong> &mdash; Fill in all available fields for tenants (emergency contact, ID number) in case you need them later.</li>
+    <li><strong>Use notes</strong> &mdash; Add notes to contracts, payments, and buildings for context that helps future reference.</li>
+  </ul>
+
+  <h3>Contract Management</h3>
+  <ul>
+    <li><strong>Create contracts promptly</strong> &mdash; When a tenant moves in, create the contract immediately to auto-generate the payment schedule.</li>
+    <li><strong>Terminate contracts on time</strong> &mdash; When a tenant moves out, terminate the contract immediately so the room becomes available.</li>
+    <li><strong>Monitor expiring contracts</strong> &mdash; Check the Dashboard's "Expiring Soon" card regularly and act before contracts expire.</li>
+  </ul>
+
+  <h3>Payment Tracking</h3>
+  <ul>
+    <li><strong>Record payments promptly</strong> &mdash; Mark payments as paid as soon as you receive the money.</li>
+    <li><strong>Print receipts</strong> &mdash; Always provide tenants with a receipt for their records.</li>
+    <li><strong>Monitor overdue payments</strong> &mdash; Use the "Overdue" filter to identify and follow up on late payments.</li>
+  </ul>
+
+  <h3>Regular Maintenance</h3>
+  <ul>
+    <li><strong>Review the Dashboard weekly</strong> &mdash; Check occupancy rates, pending payments, and outstanding revenue.</li>
+    <li><strong>Export reports monthly</strong> &mdash; Download CSV reports for your accounting records.</li>
+    <li><strong>Update room statuses</strong> &mdash; Set rooms to "Maintenance" when they need repairs.</li>
+    <li><strong>Record utility bills monthly</strong> &mdash; Keep utility records up to date for accurate cost tracking.</li>
+  </ul>
+
+  <h3>System Hygiene</h3>
+  <ul>
+    <li><strong>Don't leave test data</strong> &mdash; Remove any test buildings, apartments, or contracts before going live.</li>
+    <li><strong>Use the search function</strong> &mdash; Instead of scrolling through long lists, search for what you need.</li>
+    <li><strong>Check notifications daily</strong> &mdash; The system alerts you to important events; don't ignore them.</li>
+  </ul>
+
+  <div class="callout callout-success">
+    <div class="callout-title">&#9989; Golden Rule</div>
+    <p><strong>Always follow the natural hierarchy:</strong> Building &rarr; Apartment &rarr; Room &rarr; Tenant &rarr; Contract &rarr; Payment. Create items in this order, and delete them in reverse order. This ensures data integrity at every step.</p>
+  </div>
+</div>
+
+<!-- ===== APPENDIX ===== -->
+<div class="chapter" id="appendix">
+  <h2 class="chapter-title">Appendix A: Glossary &amp; Definitions</h2>
+
+  <table>
+    <tr><th style="width:25%">Term</th><th>Definition</th></tr>
+    <tr><td><strong>Building</strong></td><td>A physical property that contains one or more apartments. The highest level in the property hierarchy.</td></tr>
+    <tr><td><strong>Apartment</strong></td><td>A unit within a building. Contains a configurable number of rooms and bathrooms.</td></tr>
+    <tr><td><strong>Room</strong></td><td>A rentable space within an apartment. Has a type (Master/Medium/Small), size, and monthly rent.</td></tr>
+    <tr><td><strong>Tenant</strong></td><td>A person who rents a room. Has personal information, contact details, and identification.</td></tr>
+    <tr><td><strong>Contract</strong></td><td>A rental agreement between the property owner and a tenant. Links a tenant to a room for a specific period.</td></tr>
+    <tr><td><strong>Payment</strong></td><td>A financial transaction record for rent. Can be Pending, Paid, Overdue, Partial, Cancelled, or Refunded.</td></tr>
+    <tr><td><strong>Receipt</strong></td><td>A document generated when a payment is completed. Contains payment details and can be printed.</td></tr>
+    <tr><td><strong>Utility</strong></td><td>A monthly bill for electricity, water, and internet services for an apartment.</td></tr>
+    <tr><td><strong>Occupancy Rate</strong></td><td>The percentage of rooms that are currently occupied. Calculated as (Occupied / Total) &times; 100.</td></tr>
+    <tr><td><strong>Monthly Rent</strong></td><td>The amount a tenant pays per month for their room, in Malaysian Ringgit (RM).</td></tr>
+    <tr><td><strong>Security Deposit</strong></td><td>An upfront payment made by the tenant when signing a contract. Returned at the end of the tenancy.</td></tr>
+    <tr><td><strong>Audit Log</strong></td><td>A record of important system actions. Tracks who did what and when.</td></tr>
+    <tr><td><strong>Notification</strong></td><td>An automatic alert generated by the system for important events.</td></tr>
+    <tr><td><strong>Dashboard</strong></td><td>The main overview page showing key statistics, charts, and metrics at a glance.</td></tr>
+    <tr><td><strong>Workflow</strong></td><td>A sequence of automated actions triggered by a user action (e.g., creating a contract triggers room update + payment generation).</td></tr>
+    <tr><td><strong>RLS (Row Level Security)</strong></td><td>A database security feature ensuring only authenticated users can access data.</td></tr>
+    <tr><td><strong>MYR / RM</strong></td><td>Malaysian Ringgit. The currency used throughout the system.</td></tr>
+  </table>
+
+  <h3>System Hierarchy</h3>
+  <div class="workflow-box">
+    <p style="text-align:center; font-size:1.1rem; font-weight:600;">
+      Building
+      <span style="color:var(--accent)">&#8595;</span> Apartment
+      <span style="color:var(--accent)">&#8595;</span> Room
+      <span style="color:var(--accent)">&#8595;</span> Tenant
+      <span style="color:var(--accent)">&#8595;</span> Contract
+      <span style="color:var(--accent)">&#8595;</span> Payment
+    </p>
+    <p style="text-align:center; font-size:0.85rem; color:var(--gray-600); margin-top:0.5rem;">
+      Each level depends on the one above it. Create top-down, delete bottom-up.
+    </p>
+  </div>
+
+  <h3>Keyboard Shortcuts</h3>
+  <table>
+    <tr><th>Action</th><th>Shortcut</th></tr>
+    <tr><td>Print current page / Save as PDF</td><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
+    <tr><td>Search on current page</td><td>Click the search bar or use the DataTable search</td></tr>
+  </table>
+
+  <h3>Color Reference</h3>
+  <table>
+    <tr><th>Color</th><th>Meaning</th></tr>
+    <tr><td style="color:#16a34a">&#9679; Green</td><td>Success, Paid, Available, Active</td></tr>
+    <tr><td style="color:#eab308">&#9679; Yellow</td><td>Warning, Pending, Reserved</td></tr>
+    <tr><td style="color:#ef4444">&#9679; Red</td><td>Error, Overdue, Occupied, Danger</td></tr>
+    <tr><td style="color:#3b82f6">&#9679; Blue</td><td>Information, Partially Paid</td></tr>
+    <tr><td style="color:#6b7280">&#9679; Gray</td><td>Expired, Cancelled, Maintenance</td></tr>
+    <tr><td style="color:#a855f7">&#9679; Purple</td><td>Refunded</td></tr>
+  </table>
+</div>
+
+<footer>
+  <p><strong>Property Management System &mdash; User Guide</strong></p>
+  <p>Version 1.0 &bull; RentManager &bull; 2026</p>
+  <p style="margin-top:0.5rem;">This document is the official user documentation for the RentManager Property Management System.</p>
+  <p>To save as PDF: Press <kbd>Ctrl</kbd> + <kbd>P</kbd> and select "Save as PDF" as the destination.</p>
+</footer>
+
+</body>
+</html>
