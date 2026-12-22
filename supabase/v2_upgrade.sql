@@ -608,7 +608,15 @@ DROP FUNCTION IF EXISTS update_overdue_payments();
 DROP FUNCTION IF EXISTS expire_past_contracts();
 DROP FUNCTION IF EXISTS distribute_utility_bill(UUID, TEXT, BOOLEAN);
 
+-- Some v1 databases have these helpers, added by hand. get_all_users_for_admin gave every
+-- account's name and email to anyone, signed in or not. The app now reads tables through RLS.
+DROP FUNCTION IF EXISTS get_all_users_for_admin();
+DROP FUNCTION IF EXISTS admin_get_table_data(TEXT);
+DROP FUNCTION IF EXISTS admin_update_user_role(UUID, TEXT);
+
 -- The browser cannot call auth.admin.*, so "Delete User" never worked in v1.
+-- Dropped first: an older version has another return type, which CREATE OR REPLACE rejects.
+DROP FUNCTION IF EXISTS admin_delete_user(UUID);
 CREATE OR REPLACE FUNCTION admin_delete_user(p_user_id UUID)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN

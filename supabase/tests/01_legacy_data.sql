@@ -24,3 +24,9 @@ SELECT '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-00000000
 FROM (VALUES ('2025-12-31'::DATE, 'paid', 'Auto-generated for January 2026'), ('2026-01-31', 'pending', 'Auto-generated for February 2026'),
              ('2026-02-28', 'pending', 'Auto-generated for March 2026')) v(d, s, n);
 UPDATE contracts SET status = 'terminated' WHERE id = '50000000-0000-0000-0000-000000000001';
+
+-- Helpers found on a live v1 database that are in no migration file.
+CREATE FUNCTION admin_delete_user(target_user_id UUID) RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER AS $$ SELECT TRUE $$;
+CREATE FUNCTION admin_get_table_data(table_name TEXT) RETURNS SETOF JSONB LANGUAGE sql SECURITY DEFINER AS $$ SELECT '{}'::JSONB $$;
+CREATE FUNCTION admin_update_user_role(target_user_id UUID, new_role TEXT) RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER AS $$ SELECT TRUE $$;
+CREATE FUNCTION get_all_users_for_admin() RETURNS SETOF users LANGUAGE sql SECURITY DEFINER AS $$ SELECT * FROM users $$;
