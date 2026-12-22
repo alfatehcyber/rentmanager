@@ -1,0 +1,9 @@
+{
+  "appId": "com.alfatehcyber.rentmanager",
+  "appName": "RentManager",
+  "webDir": "dist",
+  "backgroundColor": "#1e293b",
+  "plugins": {
+    "SystemBars": { "style": "DARK" }
+  }
+}

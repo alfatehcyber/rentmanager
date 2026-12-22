@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#2563EB</color>
+    <!-- Behind the status and navigation bars; the same as the menu in the app. -->
+    <color name="bars">#1E293B</color>
+</resources>

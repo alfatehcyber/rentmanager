@@ -1,6 +1,8 @@
 import { getLanguage } from './i18n'
+import { isNative, shareFile } from './native'
 
 function download(blob, filename) {
+  if (isNative) return shareFile(blob, filename)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -27,9 +29,9 @@ export function toCSV(rows) {
   return [columns, ...rows.map(r => columns.map(c => r[c]))].map(line => line.map(csvCell).join(',')).join('\r\n')
 }
 
-export function exportCSV(rows, filename) {
+export async function exportCSV(rows, filename) {
   // The BOM makes Excel read Arabic correctly.
-  download(new Blob(['\ufeff', toCSV(rows)], { type: 'text/csv;charset=utf-8' }), `${filename}.csv`)
+  await download(new Blob(['\ufeff', toCSV(rows)], { type: 'text/csv;charset=utf-8' }), `${filename}.csv`)
 }
 
 export async function exportExcel(rows, filename, sheet = 'Report') {
@@ -47,7 +49,7 @@ export async function exportExcel(rows, filename, sheet = 'Report') {
   ]
   const widths = columns.map(c => ({ width: Math.min(40, Math.max(12, ...rows.map(r => String(r[c] ?? '').length + 2))) }))
   const result = await writeExcelFile(data, { columns: widths, sheet, rightToLeft: getLanguage() === 'ar' })
-  download(result instanceof Blob ? result : await result.toBlob(), `${filename}.xlsx`)
+  await download(result instanceof Blob ? result : await result.toBlob(), `${filename}.xlsx`)
 }
 
 let fontPromise
@@ -107,5 +109,5 @@ export async function exportPDF({ title, subtitle, columns, rows, filename }) {
     headStyles: { fillColor: [37, 99, 235], textColor: 255 },
     alternateRowStyles: { fillColor: [249, 250, 251] }
   })
-  doc.save(`${filename}.pdf`)
+  await download(doc.output('blob'), `${filename}.pdf`)
 }

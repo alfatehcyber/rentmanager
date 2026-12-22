@@ -9,6 +9,7 @@ import StatusBadge, { statusLabel } from '../components/StatusBadge'
 import { Button, FilterSelect, PageHeader, Tabs } from '../components/ui'
 import { formatCurrency } from '../lib/currency'
 import { currentMonth, formatDate, formatMonth, todayISO } from '../lib/dates'
+import { isNative, printPage } from '../lib/native'
 import { errorMessage } from '../lib/errors'
 import { exportCSV, exportExcel, exportPDF } from '../lib/export'
 import { tx } from '../lib/i18n'
@@ -182,7 +183,7 @@ export default function Reports() {
         })))
         await (kind === 'csv' ? exportCSV(plain, filename) : exportExcel(plain, filename, title))
       }
-      toast.success(tx('File downloaded'))
+      if (!isNative) toast.success(tx('File downloaded'))
     } catch (err) {
       toast.error(errorMessage(err))
     }
@@ -193,7 +194,7 @@ export default function Reports() {
     <div className="space-y-4">
       <PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')}>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" icon={Printer} onClick={() => window.print()}>{t('reports.print')}</Button>
+          <Button variant="secondary" icon={Printer} onClick={printPage}>{t('reports.print')}</Button>
           <Button variant="secondary" icon={Table} disabled={exporting} onClick={() => run('csv')}>CSV</Button>
           <Button variant="secondary" icon={FileSpreadsheet} disabled={exporting} onClick={() => run('excel')}>Excel</Button>
           <Button icon={FileText} disabled={exporting} onClick={() => run('pdf')}>PDF</Button>

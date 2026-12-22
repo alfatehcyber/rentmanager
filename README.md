@@ -115,6 +115,20 @@ bash supabase/tests/run.sh   # needs PostgreSQL; set PGHOST, PGPORT and PGUSER
 
 The same checks run on every pull request (`.github/workflows/ci.yml`).
 
+### Android app
+
+`android/` wraps the same `src/` code with [Capacitor](https://capacitorjs.com). The app carries its own copy of the pages, so after changing the site, build and share a new APK. It needs Android 8 or later. To build it you need JDK 21 and the Android SDK (Android Studio installs both).
+
+1. Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_SITE_URL` in `.env.android.local`.
+2. Put the signing details in `android/keystore.properties`: `storeFile` (relative to `android/`), `storePassword`, `keyAlias` and `keyPassword`. Never commit it or the keystore. Android only installs an update signed with the same keystore, so keep a backup.
+3. Raise `version` in `package.json`; a phone refuses an older version.
+4. Build:
+
+```bash
+npm run android
+cd android && ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
+```
+
 ### Deployment
 
 ```bash
@@ -131,6 +145,7 @@ src/
 ├── lib/            Money, dates, exports, business actions, with tests
 ├── pages/          One file per screen
 └── translations/   en.json, ar.json and phrases.ar.json
+android/            Android app (Capacitor)
 supabase/           SQL migrations, with tests in supabase/tests/
 docs/               Deployment guide and user manual
 ```

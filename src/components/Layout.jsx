@@ -2,6 +2,7 @@ import { Suspense, useState, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import { useEscape } from '../hooks/useEscape'
 import { syncRentalStatus } from '../lib/workflow'
 import Sidebar from './Sidebar'
 import Header from './Header'
@@ -17,6 +18,7 @@ export default function Layout() {
   const { pathname } = useLocation()
 
   useEffect(() => { setMobileOpen(false) }, [pathname])
+  useEscape(mobileOpen, () => setMobileOpen(false))
 
   // Mark overdue rent and expire finished contracts before any page reads them.
   useEffect(() => {

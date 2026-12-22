@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { Bell, X, Info, AlertTriangle, CheckCircle, AlertCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { useEscape } from '../hooks/useEscape'
 import { timeAgo } from '../lib/dates'
 import { tx } from '../lib/i18n'
 
@@ -32,6 +33,7 @@ export default function NotificationsPanel() {
   const unreadCount = notifications.filter(n => !n.is_read).length
   const { user } = useAuth()
   const navigate = useNavigate()
+  useEscape(open, () => setOpen(false))
 
   useEffect(() => {
     let active = true

@@ -3,6 +3,7 @@ import Modal from './Modal'
 import { Button } from './ui'
 import { useAuth } from '../contexts/AuthContext'
 import { formatDate, todayISO } from '../lib/dates'
+import { printPage } from '../lib/native'
 import { tx } from '../lib/i18n'
 
 // A receipt or invoice. While it is open, the browser's print command prints only this sheet
@@ -38,7 +39,7 @@ export default function PrintSheet({ title, number, lines, total, footer, onClos
       </div>
       <div className="flex justify-end gap-3 mt-6 no-print">
         <Button variant="secondary" onClick={onClose}>{tx('Close')}</Button>
-        <Button icon={Printer} onClick={() => window.print()}>{tx('Print or save as PDF')}</Button>
+        <Button icon={Printer} onClick={() => printPage()}>{tx('Print or save as PDF')}</Button>
       </div>
     </Modal>
   )

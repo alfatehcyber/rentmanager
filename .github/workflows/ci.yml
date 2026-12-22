@@ -20,6 +20,23 @@ jobs:
         env:
           TZ: Asia/Kuala_Lumpur
       - run: npm run build
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run android
+      - run: ./gradlew assembleDebug lintDebug
+        working-directory: android
   database:
     runs-on: ubuntu-latest
     services:

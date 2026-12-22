@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
-import { useEffect, useEffectEvent, useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useEscape } from '../hooks/useEscape'
 import { tx } from '../lib/i18n'
 
 const sizes = { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' }
@@ -8,21 +9,18 @@ const sizes = { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 's
 function Dialog({ onClose, title, children, size }) {
   const panel = useRef(null)
   const titleId = useId()
-  const close = useEffectEvent(onClose)
+  useEscape(true, onClose)
 
   // Rendered outside #root, which becomes inert, so keyboard focus stays in the dialog.
   useEffect(() => {
     const root = document.getElementById('root')
     const opener = document.activeElement
-    const onKeyDown = e => { if (e.key === 'Escape') close() }
     root.inert = true
     document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKeyDown)
     panel.current.focus()
     return () => {
       root.inert = false
       document.body.style.overflow = ''
-      document.removeEventListener('keydown', onKeyDown)
       opener?.focus?.()
     }
   }, [])

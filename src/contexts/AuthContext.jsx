@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase, unwrap } from '../lib/supabase'
+import { siteUrl } from '../lib/native'
 import { isAdmin } from '../lib/roles'
 
 const AuthContext = createContext(null)
@@ -58,7 +59,7 @@ export function AuthProvider({ children }) {
     // Returns true when the account can be used at once (email confirmation is off).
     async signup(email, password, fullName) {
       const { session } = unwrap(await supabase.auth.signUp({
-        email, password, options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin }
+        email, password, options: { data: { full_name: fullName }, emailRedirectTo: siteUrl() }
       }))
       return Boolean(session)
     },
@@ -66,7 +67,7 @@ export function AuthProvider({ children }) {
       await supabase.auth.signOut({ scope: 'local' })
     },
     async resetPassword(email) {
-      unwrap(await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` }))
+      unwrap(await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl()}/reset-password` }))
     },
     async setNewPassword(password) {
       unwrap(await supabase.auth.updateUser({ password }))
