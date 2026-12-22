@@ -204,7 +204,7 @@
   <div class="subtitle">User Guide &amp; Training Manual</div>
   <div class="badge">Complete Reference Edition</div>
   <div class="version">
-    Version 1.0 &bull; 2026<br>
+    Version 2.0 &bull; 2026<br>
     RentManager &mdash; Property &amp; Room Rental Management
   </div>
 </div>
@@ -271,7 +271,7 @@
     <li><strong>Automatic Payment Scheduling</strong> &mdash; Payments generated automatically from contracts</li>
     <li><strong>Payment Tracking</strong> &mdash; Record, track, and manage all payments</li>
     <li><strong>Receipt Generation</strong> &mdash; Automatic receipts for completed payments</li>
-    <li><strong>Utility Billing</strong> &mdash; Track electricity, water, and internet costs</li>
+    <li><strong>Utility Billing</strong> &mdash; Track electricity, water, internet, gas, maintenance and custom bills, and split them between rooms</li>
     <li><strong>Reports &amp; Analytics</strong> &mdash; Revenue, occupancy, tenant, and contract reports with CSV export</li>
     <li><strong>Notifications</strong> &mdash; Automatic alerts for expiring contracts, overdue payments, and more</li>
     <li><strong>Audit Trail</strong> &mdash; Every important action is recorded for accountability</li>
@@ -343,12 +343,12 @@
     <tr><td><strong>Total Tenants</strong></td><td>Number of registered tenants</td><td>Count of all records in the Tenants table</td></tr>
     <tr><td><strong>Active Contracts</strong></td><td>Currently active rental agreements</td><td>Contracts with status = "Active"</td></tr>
     <tr><td><strong>Expiring Soon</strong></td><td>Contracts expiring within 30 days</td><td>Active contracts with end date within 30 days</td></tr>
-    <tr><td><strong>Monthly Income</strong></td><td>Revenue collected this month</td><td>Sum of "Paid" payments for the current month</td></tr>
-    <tr><td><strong>Expected Revenue</strong></td><td>Total revenue (collected + outstanding)</td><td>All paid + pending + overdue payments</td></tr>
-    <tr><td><strong>Collected Revenue</strong></td><td>Total payments received to date</td><td>Sum of all "Paid" payments</td></tr>
-    <tr><td><strong>Outstanding Revenue</strong></td><td>Money still owed by tenants</td><td>Sum of pending + overdue payments</td></tr>
+    <tr><td><strong>Monthly Income</strong></td><td>Revenue collected this month</td><td>Money received for rent of the current month, partial payments included</td></tr>
+    <tr><td><strong>Expected This Month</strong></td><td>Rent and charges due this month</td><td>All payments of the current month, paid or not</td></tr>
+    <tr><td><strong>Collected in Total</strong></td><td>All money received to date</td><td>Amounts received, partial payments included</td></tr>
+    <tr><td><strong>Due Now</strong></td><td>Money tenants owe today</td><td>Unpaid balances up to the current month. Future months are not counted</td></tr>
     <tr><td><strong>Overdue Payments</strong></td><td>Payments past their due date</td><td>Payments with status = "Overdue"</td></tr>
-    <tr><td><strong>Pending Payments</strong></td><td>Payments awaiting collection</td><td>Payments with status = "Pending"</td></tr>
+    <tr><td><strong>Payments Due Now</strong></td><td>Payments of this month awaiting collection</td><td>Unpaid payments due now that are not overdue</td></tr>
     <tr><td><strong>Unpaid Utilities</strong></td><td>Utility bills not yet paid</td><td>Sum of unpaid utility bills</td></tr>
   </table>
 
@@ -437,7 +437,7 @@
     <tr><th>Status</th><th>Color</th><th>Meaning</th></tr>
     <tr><td><strong>Available</strong></td><td style="color:#16a34a">&#9679; Green</td><td>Room is vacant and ready for a new tenant. Can be assigned via a contract.</td></tr>
     <tr><td><strong>Occupied</strong></td><td style="color:#dc2626">&#9679; Red</td><td>Room is currently rented. Managed automatically by the Contracts module.</td></tr>
-    <tr><td><strong>Reserved</strong></td><td style="color:#d97706">&#9679; Yellow</td><td>Room is held for a future tenant. Not available for new contracts.</td></tr>
+    <tr><td><strong>Reserved</strong></td><td style="color:#d97706">&#9679; Yellow</td><td>Room is held for a future tenant. You can still create the contract for that tenant.</td></tr>
     <tr><td><strong>Maintenance</strong></td><td style="color:#6b7280">&#9679; Gray</td><td>Room is undergoing maintenance or repairs. Not available for rent.</td></tr>
   </table>
 
@@ -488,7 +488,7 @@
   <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Contracts</strong> in the sidebar.</div></div>
   <div class="step"><div class="step-num">2</div><div class="step-content">Click <strong>Add Contract</strong>.</div></div>
   <div class="step"><div class="step-num">3</div><div class="step-content">Select a <strong>Tenant</strong>. Tenants who already have an active contract are disabled.</div></div>
-  <div class="step"><div class="step-num">4</div><div class="step-content">Select an <strong>Available Room</strong>. Only rooms with status "Available" are shown. Occupied and maintenance rooms are hidden.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Select an <strong>Available Room</strong>. Occupied and maintenance rooms are hidden.</div></div>
   <div class="step"><div class="step-num">5</div><div class="step-content">Set the <strong>Start Date</strong> and <strong>End Date</strong>. The end date must be after the start date.</div></div>
   <div class="step"><div class="step-num">6</div><div class="step-content">The <strong>Monthly Rent</strong> auto-fills from the room's configured rent. You can adjust it if needed.</div></div>
   <div class="step"><div class="step-num">7</div><div class="step-content">Optionally enter a <strong>Deposit Amount</strong>.</div></div>
@@ -517,11 +517,11 @@
 
   <div class="callout callout-info">
     <div class="callout-title">&#128161; What Happens on Termination</div>
-    <p>Terminating a contract automatically: sets the room status back to "Available", cancels all pending future payments for that contract, creates an audit log entry, and generates a notification.</p>
+    <p>Terminating a contract automatically: sets the room status back to "Available", cancels the payments of months that have not started (rent already due stays owed) for that contract, creates an audit log entry, and generates a notification.</p>
   </div>
 
   <h3>Expiring Contracts</h3>
-  <p>The system automatically checks for contracts that have passed their end date and marks them as "Expired". This happens when you open the Contracts page. Expired contracts also free up their rooms.</p>
+  <p>The system automatically checks for contracts that have passed their end date and marks them as "Expired". This happens when you open the app. Expired contracts also free up their rooms.</p>
 </div>
 
 <!-- ===== CHAPTER 9: PAYMENTS ===== -->
@@ -546,9 +546,9 @@
   <h3 id="ch9-actions">9.2 Payment Actions</h3>
   <table>
     <tr><th>Status</th><th>Available Actions</th></tr>
-    <tr><td>Pending</td><td><strong>Mark as Paid</strong> (green checkmark), Edit, Delete</td></tr>
+    <tr><td>Pending</td><td><strong>Receive payment</strong> (green icon), Edit, Delete</td></tr>
     <tr><td>Paid</td><td><strong>Print Receipt</strong>, Edit</td></tr>
-    <tr><td>Overdue</td><td><strong>Mark as Paid</strong>, Edit, Delete</td></tr>
+    <tr><td>Overdue / Partially Paid</td><td><strong>Receive payment</strong>, Edit, Delete</td></tr>
     <tr><td>Cancelled / Refunded</td><td>Delete</td></tr>
   </table>
 
@@ -556,13 +556,13 @@
   <div class="step"><div class="step-num">1</div><div class="step-content">Click <strong>Record Payment</strong>.</div></div>
   <div class="step"><div class="step-num">2</div><div class="step-content">Select the <strong>Contract</strong>. Only active contracts are shown.</div></div>
   <div class="step"><div class="step-num">3</div><div class="step-content">The amount auto-fills from the contract's monthly rent.</div></div>
-  <div class="step"><div class="step-num">4</div><div class="step-content">Select the <strong>Status</strong> (Pending, Paid, Partial, etc.).</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Enter the <strong>Amount received</strong>, or leave it empty if nothing was paid yet. The status follows from it.</div></div>
   <div class="step"><div class="step-num">5</div><div class="step-content">Set the <strong>Payment Month</strong> and <strong>Payment Date</strong>.</div></div>
   <div class="step"><div class="step-num">6</div><div class="step-content">Click <strong>Create</strong>.</div></div>
 
   <div class="callout callout-success">
-    <div class="callout-title">&#9989; Quick Pay</div>
-    <p>For pending payments, click the green checkmark icon in the actions column. This opens a confirmation dialog showing payment details. Click "Confirm Payment" to instantly mark it as paid and generate a receipt.</p>
+    <div class="callout-title">&#9989; Receive payment</div>
+    <p>For any unpaid payment, click the green icon in the actions column. The full balance is filled in; enter less to record a partial payment. Click "Confirm payment" to save it and open the receipt.</p>
   </div>
 </div>
 
@@ -596,14 +596,14 @@
 <!-- ===== CHAPTER 11: UTILITIES ===== -->
 <div class="chapter" id="ch11">
   <h2 class="chapter-title">11. Utilities</h2>
-  <p>The Utilities module tracks monthly utility bills (electricity, water, and internet) for each apartment.</p>
+  <p>The Utilities module tracks monthly utility bills (electricity, water, internet, gas, maintenance or custom) for each apartment.</p>
 
   <h3>Recording a Utility Bill</h3>
   <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Utilities</strong> in the sidebar.</div></div>
   <div class="step"><div class="step-num">2</div><div class="step-content">Click <strong>Add Utility Bill</strong>.</div></div>
   <div class="step"><div class="step-num">3</div><div class="step-content">Select the <strong>Apartment</strong> and <strong>Billing Month</strong>.</div></div>
-  <div class="step"><div class="step-num">4</div><div class="step-content">Enter costs for <strong>Electricity</strong>, <strong>Water</strong>, and <strong>Internet</strong>. The total auto-calculates.</div></div>
-  <div class="step"><div class="step-num">5</div><div class="step-content">Check <strong>Mark as Paid</strong> if the bill has been paid.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Choose the <strong>Type</strong>, enter the <strong>Total amount</strong> and choose how to split it between the rooms: equally, by amount or by percentage.</div></div>
+  <div class="step"><div class="step-num">5</div><div class="step-content">Save it. Use the green icon in the list once you have paid the provider. Open the bill to mark which rooms have paid their share.</div></div>
   <div class="step"><div class="step-num">6</div><div class="step-content">Click <strong>Create</strong>.</div></div>
 
   <div class="callout callout-info">
@@ -615,7 +615,7 @@
 <!-- ===== CHAPTER 12: REPORTS ===== -->
 <div class="chapter" id="ch12">
   <h2 class="chapter-title">12. Reports</h2>
-  <p>The Reports module provides four types of reports, each with detailed data tables, summary statistics, and CSV export capability.</p>
+  <p>The Reports module provides seven reports (monthly income, outstanding balances, occupancy, tenants, contracts, utilities and deposits), each with totals, a table, and CSV, Excel and PDF export.</p>
 
   <h3>Report Types</h3>
   <table>
@@ -630,7 +630,7 @@
   <div class="step"><div class="step-num">1</div><div class="step-content">Navigate to <strong>Reports</strong> in the sidebar.</div></div>
   <div class="step"><div class="step-num">2</div><div class="step-content">Select the report type by clicking the tabs (Income, Occupancy, Tenants, Contracts).</div></div>
   <div class="step"><div class="step-num">3</div><div class="step-content">Use the <strong>month picker</strong> to filter data by a specific month (for Income and Occupancy reports).</div></div>
-  <div class="step"><div class="step-num">4</div><div class="step-content">Click <strong>Export CSV</strong> to download the data as a spreadsheet file.</div></div>
+  <div class="step"><div class="step-num">4</div><div class="step-content">Click <strong>CSV</strong>, <strong>Excel</strong> or <strong>PDF</strong> to download the report.</div></div>
   <div class="step"><div class="step-num">5</div><div class="step-content">Click <strong>Print</strong> to print the report or save as PDF.</div></div>
 </div>
 
@@ -662,8 +662,6 @@
     <li>Contract terminated &rarr; "Contract Terminated"</li>
     <li>Contract expired &rarr; "Contract Expired"</li>
     <li>Contract expiring within 30 days &rarr; "Contract Expiring Soon"</li>
-    <li>Payment received &rarr; "Payment Received"</li>
-    <li>Payment recorded &rarr; "Payment Recorded"</li>
   </ul>
 </div>
 
@@ -672,7 +670,7 @@
   <h2 class="chapter-title">14. Search &amp; Filters</h2>
 
   <h3>Global Search</h3>
-  <p>The search bar in the header allows you to search across the current page's data. As you type, the table filters in real-time.</p>
+  <p>The search bar in the header finds tenants, rooms and buildings from any page. The Search page also covers apartments, contracts, payments and invoices. The search box above each table filters that table.</p>
 
   <h3>Page-Specific Filters</h3>
   <table>
@@ -708,7 +706,7 @@
     <div class="workflow-arrow">&#11015;</div>
     <p><strong>Step 5:</strong> Create a <strong>Contract</strong> &mdash; Go to Contracts &rarr; Add Contract &rarr; Select tenant &amp; room, set dates. This auto-generates payments!</p>
     <div class="workflow-arrow">&#11015;</div>
-    <p><strong>Step 6:</strong> <strong>Payment is auto-generated.</strong> Go to Payments &rarr; Click the green checkmark to mark as paid &rarr; Print receipt.</p>
+    <p><strong>Step 6:</strong> <strong>Payment is auto-generated.</strong> Go to Payments &rarr; Click the green icon to receive the payment &rarr; Print receipt.</p>
   </div>
 
   <h3>Workflow 2: Ending a Tenancy</h3>
@@ -728,7 +726,7 @@
     <div class="workflow-arrow">&#11015;</div>
     <p><strong>Step 1:</strong> Go to Payments &rarr; Filter by "Pending" to see unpaid bills.</p>
     <div class="workflow-arrow">&#11015;</div>
-    <p><strong>Step 2:</strong> Find the payment for this tenant &rarr; Click the green checkmark &#10003;</p>
+    <p><strong>Step 2:</strong> Find the payment for this tenant &rarr; Click the green icon</p>
     <div class="workflow-arrow">&#11015;</div>
     <p><strong>Step 3:</strong> Confirm in the dialog &rarr; Status changes to "Paid".</p>
     <div class="workflow-arrow">&#11015;</div>
@@ -743,9 +741,9 @@
     <div class="workflow-arrow">&#11015;</div>
     <p><strong>Step 2:</strong> Go to Payments &rarr; Filter by "Overdue" to see all late payments.</p>
     <div class="workflow-arrow">&#11015;</div>
-    <p><strong>Step 3:</strong> Contact the tenant. When they pay, click the green checkmark to mark as paid.</p>
+    <p><strong>Step 3:</strong> Contact the tenant. When they pay, click the green icon to receive the payment.</p>
     <div class="workflow-arrow">&#11015;</div>
-    <p><strong>Step 4:</strong> Or, if recording a partial payment: click Edit &rarr; Change amount &rarr; Set status to "Partially Paid".</p>
+    <p><strong>Step 4:</strong> Or, if recording a partial payment: click the green icon &rarr; Enter the amount received. The balance stays due.</p>
   </div>
 </div>
 
@@ -757,7 +755,7 @@
   <table>
     <tr><th>Rule</th><th>Why It Exists</th></tr>
     <tr><td>You cannot add more rooms than an apartment's capacity</td><td>Prevents configuration errors. Each apartment has a pre-set maximum number of rooms.</td></tr>
-    <tr><td>You cannot create a contract for an occupied room</td><td>Prevents double-booking. Only available rooms can be rented.</td></tr>
+    <tr><td>You cannot create a contract for an occupied room</td><td>Prevents double-booking. A room has one active contract at a time.</td></tr>
     <tr><td>You cannot create a contract for a tenant who already has an active contract</td><td>Ensures each tenant has one active rental agreement at a time.</td></tr>
     <tr><td>End date must be after start date</td><td>Prevents logically invalid contracts.</td></tr>
     <tr><td>Monthly rent must be greater than zero</td><td>Ensures all contracts have valid financial terms.</td></tr>
@@ -786,9 +784,9 @@
   <p>The apartment has reached its configured room capacity. Each apartment has a maximum number of rooms set when it was created. You would need to edit the apartment and increase the "Number of Rooms" value, or remove an existing room.</p>
 
   <h3>Why can't I select a specific room when creating a contract?</h3>
-  <p>The room is either occupied (has an active contract), under maintenance, or reserved. Only rooms with "Available" status can be selected for new contracts.</p>
+  <p>The room is either occupied (has an active contract) or under maintenance.</p>
 
-  <h3>Why is the "Mark as Paid" button not showing?</h3>
+  <h3>Why is the "Receive payment" button not showing?</h3>
   <p>The payment is not in "Pending" or "Overdue" status. Only pending and overdue payments can be marked as paid. Check the payment's current status in the table.</p>
 
   <h3>Why can't I delete this tenant?</h3>
@@ -804,10 +802,10 @@
   <p>The system prevents duplicate billing periods for the same contract. If you see this message, a payment already exists for that month. Check the existing payment record.</p>
 
   <h3>Can I change the monthly rent on an existing contract?</h3>
-  <p>Yes. Edit the contract and update the monthly rent value. Note that this does not retroactively change already-generated payments &mdash; only affects future payments if the schedule is regenerated.</p>
+  <p>Yes. Edit the contract and update the monthly rent value. The new rent applies from next month. Months already due keep the old rent.</p>
 
   <h3>What happens when a contract expires?</h3>
-  <p>When you open the Contracts page, the system automatically checks for expired contracts and marks them as "Expired". The room status changes to "Available", pending future payments are cancelled, and notifications are generated.</p>
+  <p>When you open the app, the system automatically checks for expired contracts and marks them as "Expired". The room status changes to "Available", pending future payments are cancelled, and notifications are generated.</p>
 
   <h3>How is the occupancy rate calculated?</h3>
   <p>Occupancy Rate = (Number of Occupied Rooms / Total Number of Rooms) &times; 100%. For example, if you have 20 rooms and 16 are occupied, the occupancy rate is 80%.</p>
@@ -816,7 +814,7 @@
   <p>Yes. Click the language toggle button (Globe icon) in the header. The entire interface will switch languages, including right-to-left (RTL) layout for Arabic.</p>
 
   <h3>Are my data safe?</h3>
-  <p>All data is stored securely in Supabase (PostgreSQL cloud database). Row Level Security is enabled, meaning only authenticated users can access the data. All actions are audit-logged for accountability.</p>
+  <p>All data is stored securely in Supabase (PostgreSQL cloud database). Row Level Security is enabled, meaning each landlord can only access their own data. All actions are audit-logged for accountability.</p>
 </div>
 
 <!-- ===== CHAPTER 18: BEST PRACTICES ===== -->
@@ -886,7 +884,7 @@
     <tr><td><strong>Notification</strong></td><td>An automatic alert generated by the system for important events.</td></tr>
     <tr><td><strong>Dashboard</strong></td><td>The main overview page showing key statistics, charts, and metrics at a glance.</td></tr>
     <tr><td><strong>Workflow</strong></td><td>A sequence of automated actions triggered by a user action (e.g., creating a contract triggers room update + payment generation).</td></tr>
-    <tr><td><strong>RLS (Row Level Security)</strong></td><td>A database security feature ensuring only authenticated users can access data.</td></tr>
+    <tr><td><strong>RLS (Row Level Security)</strong></td><td>A database security feature ensuring each user can only access their own data.</td></tr>
     <tr><td><strong>MYR / RM</strong></td><td>Malaysian Ringgit. The currency used throughout the system.</td></tr>
   </table>
 
@@ -926,7 +924,7 @@
 
 <footer>
   <p><strong>Property Management System &mdash; User Guide</strong></p>
-  <p>Version 1.0 &bull; RentManager &bull; 2026</p>
+  <p>Version 2.0 &bull; RentManager &bull; 2026</p>
   <p style="margin-top:0.5rem;">This document is the official user documentation for the RentManager Property Management System.</p>
   <p>To save as PDF: Press <kbd>Ctrl</kbd> + <kbd>P</kbd> and select "Save as PDF" as the destination.</p>
 </footer>

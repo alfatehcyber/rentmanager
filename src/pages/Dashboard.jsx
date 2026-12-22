@@ -1,295 +1,233 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
-import { useLanguage } from '../contexts/LanguageContext'
-import StatCard from '../components/StatCard'
+import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   Building2, Home, DoorOpen, Users, DollarSign, AlertTriangle,
   Zap, TrendingUp, Clock, FileCheck, BarChart3, Bell
 } from 'lucide-react'
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, Legend
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell
 } from 'recharts'
+import { supabase, fetchAll, unwrap } from '../lib/supabase'
+import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
+import StatCard from '../components/StatCard'
+import Spinner from '../components/Spinner'
 import { formatCurrency } from '../lib/currency'
+import { currentMonth, daysUntil, formatDateTime, formatMonthShort, shiftMonth } from '../lib/dates'
+import { errorMessage } from '../lib/errors'
+import { tx } from '../lib/i18n'
+import { isDue, sumBy, totalDue, totalReceived } from '../lib/payments'
+
+async function loadDashboard(userId) {
+  const live = (table, columns) => fetchAll(() =>
+    supabase.from(table).select(columns).eq('user_id', userId).is('deleted_at', null).order('id'))
+
+  const [buildings, apartments, rooms, tenants, payments, bills, contracts, activity] = await Promise.all([
+    live('buildings', 'id, name'),
+    live('apartments', 'id, building_id'),
+    live('rooms', 'id, status, apartment_id'),
+    live('tenants', 'id'),
+    live('payments', 'id, amount, amount_paid, payment_month, status, payment_type'),
+    live('utility_bills', 'id, total_amount, is_paid'),
+    live('contracts', 'id, end_date, status'),
+    supabase.from('notifications').select('id, title, message, type, created_at')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(5).then(unwrap)
+  ])
+  return { buildings, apartments, rooms, tenants, payments, bills, contracts, activity }
+}
+
+function summarize({ buildings, apartments, rooms, tenants, payments, bills, contracts }) {
+  const month = currentMonth()
+  const inMonth = (p, m) => p.payment_month.slice(0, 7) === m
+  const occupied = rooms.filter(r => r.status === 'occupied').length
+  const active = contracts.filter(c => c.status === 'active')
+  const due = payments.filter(p => isDue(p))
+  const buildingOf = Object.fromEntries(apartments.map(a => [a.id, a.building_id]))
+
+  return {
+    buildings: buildings.length, apartments: apartments.length, rooms: rooms.length, tenants: tenants.length,
+    occupied, available: rooms.filter(r => r.status === 'available').length,
+    occupancyRate: rooms.length ? Math.round((occupied / rooms.length) * 100) : 0,
+    activeContracts: active.length,
+    expiringContracts: active.filter(c => { const d = daysUntil(c.end_date); return d >= 0 && d <= 30 }).length,
+    monthlyIncome: totalReceived(payments.filter(p => inMonth(p, month))),
+    expectedThisMonth: sumBy(payments.filter(p => inMonth(p, month) && !['cancelled', 'refunded'].includes(p.status)), p => Number(p.amount)),
+    collected: totalReceived(payments),
+    outstanding: totalDue(payments),
+    pendingCount: due.filter(p => p.status !== 'late').length,
+    overdueCount: due.filter(p => p.status === 'late').length,
+    unpaidUtilities: sumBy(bills.filter(b => !b.is_paid), b => Number(b.total_amount)),
+    income: [-5, -4, -3, -2, -1, 0].map(offset => {
+      const m = shiftMonth(month, offset)
+      return { month: m, income: totalReceived(payments.filter(p => inMonth(p, m))) }
+    }),
+    paidCount: payments.filter(p => p.status === 'paid').length,
+    occupancy: buildings.map(b => {
+      const own = rooms.filter(r => buildingOf[r.apartment_id] === b.id)
+      return {
+        name: b.name,
+        occupied: own.filter(r => r.status === 'occupied').length,
+        available: own.filter(r => r.status === 'available').length
+      }
+    }).filter(b => b.occupied + b.available > 0)
+  }
+}
+
+const activityColors = {
+  info: 'bg-blue-500', warning: 'bg-yellow-500', danger: 'bg-red-500', success: 'bg-green-500'
+}
+
+function Panel({ title, children }) {
+  return (
+    <section className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col min-w-0">
+      <h2 className="text-base font-semibold text-gray-800 mb-3">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+const axis = { fontSize: 12, tick: { fill: 'var(--color-gray-500)' }, stroke: 'var(--color-gray-300)' }
+const tooltipStyle = { background: 'var(--surface)', border: '1px solid var(--color-gray-200)', borderRadius: 8, color: 'var(--color-gray-800)' }
 
 export default function Dashboard() {
-  const { t } = useLanguage()
-  const [stats, setStats] = useState({
-    buildings: 0, apartments: 0, rooms: 0, occupied: 0, available: 0,
-    tenants: 0, monthlyIncome: 0, expectedRevenue: 0, pendingPayments: 0,
-    unpaidUtilities: 0, overduePayments: 0, activeContracts: 0,
-    expiringContracts: 0, occupancyRate: 0, collectedRevenue: 0, outstandingRevenue: 0
-  })
-  const [monthlyData, setMonthlyData] = useState([])
-  const [paymentData, setPaymentData] = useState([])
-  const [buildingOccupancy, setBuildingOccupancy] = useState([])
-  const [recentActivity, setRecentActivity] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { user } = useAuth()
+  const { t, isRTL } = useLanguage()
+  const [data, setData] = useState(null)
+  const [failed, setFailed] = useState(false)
 
-  useEffect(() => { fetchStats() }, [])
-
-  async function fetchStats() {
-    try {
-      const [
-        buildings, apartments, rooms, tenants,
-        payments, utilities, contracts, notifications
-      ] = await Promise.all([
-        supabase.from('buildings').select('id, name', { count: 'exact', head: false }),
-        supabase.from('apartments').select('id', { count: 'exact', head: true }),
-        supabase.from('rooms').select('status, apartment_id'),
-        supabase.from('tenants').select('id', { count: 'exact', head: true }),
-        supabase.from('payments').select('amount, payment_month, status'),
-        supabase.from('utilities').select('total_cost, is_paid'),
-        supabase.from('contracts').select('id, end_date, status'),
-        supabase.from('notifications').select('id, message, type, created_at').order('created_at', { ascending: false }).limit(5)
-      ])
-
-      const roomList = rooms.data || []
-      const occupied = roomList.filter(r => r.status === 'occupied').length
-      const available = roomList.filter(r => r.status === 'available').length
-      const totalRooms = roomList.length
-      const occupancyRate = totalRooms > 0 ? Math.round((occupied / totalRooms) * 100) : 0
-
-      const paymentList = payments.data || []
-      const now = new Date()
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-
-      const monthlyPayments = paymentList.filter(p => {
-        const pm = p.payment_month?.substring(0, 7)
-        return pm === currentMonth && p.status === 'paid'
-      })
-      const monthlyIncome = monthlyPayments.reduce((sum, p) => sum + Number(p.amount), 0)
-
-      const totalPaid = paymentList.filter(p => p.status === 'paid').reduce((sum, p) => sum + Number(p.amount), 0)
-      const totalPending = paymentList.filter(p => p.status === 'pending').reduce((sum, p) => sum + Number(p.amount), 0)
-      const totalLate = paymentList.filter(p => p.status === 'late').reduce((sum, p) => sum + Number(p.amount), 0)
-      const collectedRevenue = totalPaid
-      const outstandingRevenue = totalPending + totalLate
-      const expectedRevenue = collectedRevenue + outstandingRevenue
-
-      const pendingCount = paymentList.filter(p => p.status === 'pending').length
-      const overdueCount = paymentList.filter(p => p.status === 'late').length
-
-      const contractList = contracts.data || []
-      const activeContracts = contractList.filter(c => c.status === 'active').length
-      const thirtyDaysFromNow = new Date()
-      thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30)
-      const expiringContracts = contractList.filter(c => {
-        if (c.status !== 'active') return false
-        const end = new Date(c.end_date)
-        return end <= thirtyDaysFromNow && end >= now
-      }).length
-
-      const utilityList = utilities.data || []
-      const unpaidUtilities = utilityList.filter(u => !u.is_paid).reduce((sum, u) => sum + Number(u.total_cost), 0)
-
-      setStats({
-        buildings: buildings.count || 0, apartments: apartments.count || 0,
-        rooms: totalRooms, occupied, available, tenants: tenants.count || 0,
-        monthlyIncome, expectedRevenue, pendingPayments: pendingCount,
-        unpaidUtilities, overduePayments: overdueCount, activeContracts,
-        expiringContracts, occupancyRate, collectedRevenue, outstandingRevenue
-      })
-
-      const months = []
-      for (let i = 5; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-        const label = d.toLocaleString('default', { month: 'short' })
-        const income = paymentList
-          .filter(p => p.payment_month?.substring(0, 7) === key && p.status === 'paid')
-          .reduce((sum, p) => sum + Number(p.amount), 0)
-        months.push({ name: label, income })
-      }
-      setMonthlyData(months)
-
-      const paid = paymentList.filter(p => p.status === 'paid').length
-      const pending = paymentList.filter(p => p.status === 'pending').length
-      const late = paymentList.filter(p => p.status === 'late').length
-      setPaymentData([
-        { name: t('dashboard.paid'), value: paid, color: '#22c55e' },
-        { name: t('dashboard.pending'), value: pending, color: '#eab308' },
-        { name: t('dashboard.late'), value: late, color: '#ef4444' }
-      ])
-
-      const apartmentIds = [...new Set(roomList.map(r => r.apartment_id).filter(Boolean))]
-      let apartmentToBuilding = {}
-      if (apartmentIds.length > 0) {
-        const aptsRes = await supabase.from('apartments').select('id, building_id').in('id', apartmentIds)
-        for (const apt of aptsRes.data || []) {
-          apartmentToBuilding[apt.id] = apt.building_id
-        }
-      }
-
-      const buildingList = buildings.data || []
-      const buildingMap = {}
-      for (const b of buildingList) {
-        buildingMap[b.id] = b.name
-      }
-
-      const buildingStats = {}
-      for (const b of buildingList) {
-        buildingStats[b.id] = { name: b.name, total: 0, occupied: 0, available: 0 }
-      }
-      for (const room of roomList) {
-        const bid = apartmentToBuilding[room.apartment_id]
-        if (!bid || !buildingStats[bid]) continue
-        buildingStats[bid].total++
-        if (room.status === 'occupied') buildingStats[bid].occupied++
-        if (room.status === 'available') buildingStats[bid].available++
-      }
-      const occData = Object.values(buildingStats).map(b => ({
-        name: b.name,
-        occupied: b.occupied,
-        available: b.available,
-        total: b.total
-      }))
-      setBuildingOccupancy(occData)
-
-      setRecentActivity((notifications.data || []).map(n => ({
-        id: n.id,
-        message: n.message,
-        type: n.type,
-        time: n.created_at
-      })))
-    } catch (err) {
-      toast.error(err.message || 'Failed to load dashboard data')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
+  useEffect(() => {
+    let active = true
+    loadDashboard(user.id).then(
+      result => { if (active) setData(result) },
+      err => { if (active) { setFailed(true); toast.error(errorMessage(err)) } }
     )
-  }
+    return () => { active = false }
+  }, [user.id])
 
-  const typeColors = {
-    info: 'bg-blue-100 text-blue-600',
-    warning: 'bg-yellow-100 text-yellow-600',
-    error: 'bg-red-100 text-red-600',
-    success: 'bg-green-100 text-green-600'
-  }
+  if (failed) return <p className="text-center text-gray-500 py-16">{tx('Could not load the dashboard. Reload the page to try again.')}</p>
+  if (!data) return <Spinner />
+
+  const s = summarize(data)
+  const paymentData = [
+    { name: tx('Paid'), value: s.paidCount, color: '#16a34a' },
+    { name: tx('Due'), value: s.pendingCount, color: '#eab308' },
+    { name: tx('Overdue'), value: s.overdueCount, color: '#ef4444' }
+  ]
+  const hasPayments = paymentData.some(d => d.value > 0)
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-4">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-gray-800">{t('dashboard.title')}</h1>
         <p className="text-gray-500 text-xs sm:text-sm">{t('dashboard.subtitle')}</p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3 lg:gap-4">
-        <StatCard icon={Building2} label={t('dashboard.totalBuildings')} value={stats.buildings} color="blue" />
-        <StatCard icon={Home} label={t('dashboard.totalApartments')} value={stats.apartments} color="indigo" />
-        <StatCard icon={DoorOpen} label={t('dashboard.totalRooms')} value={stats.rooms} color="purple" />
-        <StatCard icon={DoorOpen} label={t('dashboard.occupiedRooms')} value={stats.occupied} color="green" />
-        <StatCard icon={DoorOpen} label={t('dashboard.availableRooms')} value={stats.available} color="yellow" />
-        <StatCard icon={BarChart3} label={t('dashboard.occupancyRate')} value={`${stats.occupancyRate}%`} color="indigo" />
-        <StatCard icon={Users} label={t('dashboard.totalTenants')} value={stats.tenants} color="blue" />
-        <StatCard icon={FileCheck} label={t('dashboard.activeContracts')} value={stats.activeContracts} color="green" />
-        <StatCard icon={Clock} label={t('dashboard.expiringContracts')} value={stats.expiringContracts} color="orange" />
-        <StatCard icon={DollarSign} label={t('dashboard.monthlyIncome')} value={formatCurrency(stats.monthlyIncome)} color="green" />
-        <StatCard icon={TrendingUp} label={t('dashboard.expectedRevenue')} value={formatCurrency(stats.expectedRevenue)} color="blue" />
-        <StatCard icon={DollarSign} label={t('dashboard.collectedRevenue')} value={formatCurrency(stats.collectedRevenue)} color="green" />
-        <StatCard icon={AlertTriangle} label={t('dashboard.outstandingRevenue')} value={formatCurrency(stats.outstandingRevenue)} color="yellow" />
-        <StatCard icon={AlertTriangle} label={t('dashboard.overduePayments')} value={stats.overduePayments} color="red" />
-        <StatCard icon={AlertTriangle} label={t('dashboard.pendingPayments')} value={stats.pendingPayments} color="yellow" />
-        <StatCard icon={Zap} label={t('dashboard.unpaidUtilities')} value={formatCurrency(stats.unpaidUtilities)} color="yellow" />
+      {s.buildings === 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-sm text-blue-800">{tx('Start by adding a building, then its apartments and rooms.')}</p>
+          <Link to="/buildings" className="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium text-center">{t('buildings.addBuilding')}</Link>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3 lg:gap-4">
+        <StatCard icon={DollarSign} label={t('dashboard.monthlyIncome')} value={formatCurrency(s.monthlyIncome)} color="green" />
+        <StatCard icon={TrendingUp} label={tx('Expected this month')} value={formatCurrency(s.expectedThisMonth)} color="blue" />
+        <StatCard icon={AlertTriangle} label={tx('Due now')} value={formatCurrency(s.outstanding)} color={s.outstanding > 0 ? 'red' : 'green'} />
+        <StatCard icon={DollarSign} label={tx('Collected in total')} value={formatCurrency(s.collected)} color="green" />
+        <StatCard icon={AlertTriangle} label={t('dashboard.overduePayments')} value={s.overdueCount} color="red" />
+        <StatCard icon={Clock} label={tx('Payments due now')} value={s.pendingCount} color="yellow" />
+        <StatCard icon={Zap} label={t('dashboard.unpaidUtilities')} value={formatCurrency(s.unpaidUtilities)} color="yellow" />
+        <StatCard icon={Clock} label={t('dashboard.expiringContracts')} value={s.expiringContracts} color="orange" />
+        <StatCard icon={BarChart3} label={t('dashboard.occupancyRate')} value={`${s.occupancyRate}%`} color="indigo" />
+        <StatCard icon={DoorOpen} label={t('dashboard.occupiedRooms')} value={s.occupied} color="green" />
+        <StatCard icon={DoorOpen} label={t('dashboard.availableRooms')} value={s.available} color="yellow" />
+        <StatCard icon={DoorOpen} label={t('dashboard.totalRooms')} value={s.rooms} color="purple" />
+        <StatCard icon={Building2} label={t('dashboard.totalBuildings')} value={s.buildings} color="blue" />
+        <StatCard icon={Home} label={t('dashboard.totalApartments')} value={s.apartments} color="indigo" />
+        <StatCard icon={Users} label={t('dashboard.totalTenants')} value={s.tenants} color="blue" />
+        <StatCard icon={FileCheck} label={t('dashboard.activeContracts')} value={s.activeContracts} color="green" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col">
-          <h3 className="text-base font-semibold text-gray-800 mb-3">{t('dashboard.monthlyIncomeChart')}</h3>
-          <div className="flex-1 min-h-[250px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="name" fontSize={12} />
-                <YAxis fontSize={12} />
-                <Tooltip formatter={(value) => [formatCurrency(value), t('dashboard.income')]} />
-                <Bar dataKey="income" fill="#2563eb" radius={[4, 4, 0, 0]} />
+        <Panel title={t('dashboard.monthlyIncomeChart')}>
+          <div dir="ltr">
+            <ResponsiveContainer width="100%" height={260}>
+              <BarChart data={s.income.map(m => ({ ...m, name: formatMonthShort(`${m.month}-01`) }))}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" vertical={false} />
+                <XAxis dataKey="name" reversed={isRTL} {...axis} />
+                <YAxis orientation={isRTL ? 'right' : 'left'} {...axis} />
+                <Tooltip formatter={value => [formatCurrency(value), t('dashboard.income')]} contentStyle={tooltipStyle} cursor={{ fill: 'var(--color-gray-100)' }} />
+                <Bar dataKey="income" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={48} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </Panel>
 
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col">
-          <h3 className="text-base font-semibold text-gray-800 mb-3">{t('dashboard.paymentStatus')}</h3>
-          <div className="flex-1 min-h-[250px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={paymentData} cx="50%" cy="50%" innerRadius={60} outerRadius={100} dataKey="value" label={({ name, value }) => `${name}: ${value}`}>
-                  {paymentData.map((entry, i) => (
-                    <Cell key={i} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+        <Panel title={t('dashboard.paymentStatus')}>
+          {hasPayments ? (
+            <div dir="ltr">
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie data={paymentData} innerRadius={55} outerRadius={90} dataKey="value" stroke="var(--surface)">
+                    {paymentData.map(entry => <Cell key={entry.color} fill={entry.color} />)}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} itemStyle={{ color: 'var(--color-gray-800)' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          ) : <p className="text-sm text-gray-500 text-center m-auto">{t('common.noData')}</p>}
           <div className="flex justify-center gap-4 sm:gap-6 mt-2 flex-wrap">
-            {paymentData.map((d) => (
-              <div key={d.name} className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm">
+            {paymentData.map(d => (
+              <div key={d.color} className="flex items-center gap-2 text-sm text-gray-700">
                 <div className="w-3 h-3 rounded-full" style={{ backgroundColor: d.color }} />
-                {d.name}
+                {d.name}: {d.value}
               </div>
             ))}
           </div>
-        </div>
-      </div>
+        </Panel>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col">
-          <h3 className="text-base font-semibold text-gray-800 mb-3">{t('dashboard.monthlyIncomeChart')} — {t('nav.buildings')}</h3>
-          <div className="flex-1 min-h-[250px]">
-            {buildingOccupancy.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center mt-10">{t('common.noData')}</p>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={buildingOccupancy} layout="vertical" margin={{ left: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis type="number" fontSize={12} />
-                  <YAxis dataKey="name" type="category" fontSize={12} width={100} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="occupied" stackId="a" fill="#22c55e" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="available" stackId="a" fill="#eab308" radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col">
-          <h3 className="text-base font-semibold text-gray-800 mb-3 flex items-center gap-2">
-            <Bell className="h-4 w-4 text-gray-500" /> Recent Activity
-          </h3>
-          <div className="flex-1 min-h-[250px] overflow-auto">
-            {recentActivity.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center mt-10">{t('common.noData')}</p>
-            ) : (
-              <ul className="space-y-3">
-                {recentActivity.map((act) => (
-                  <li key={act.id} className="flex items-start gap-3 p-3 rounded-lg bg-gray-50">
-                    <div className={`mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${typeColors[act.type] || typeColors.info}`}>
-                      {act.type}
+        <Panel title={t('dashboard.occupancyByBuilding')}>
+          {s.occupancy.length === 0 ? (
+            <p className="text-sm text-gray-500 text-center py-10">{t('common.noData')}</p>
+          ) : (
+            <ul className="space-y-4">
+              {s.occupancy.map((b, i) => {
+                const rate = Math.round((b.occupied / (b.occupied + b.available)) * 100)
+                return (
+                  <li key={i}>
+                    <div className="flex justify-between gap-3 text-sm mb-1.5">
+                      <span className="font-medium text-gray-800 truncate">{b.name}</span>
+                      <span className="text-gray-500 shrink-0">{tx('{occupied} occupied, {available} available', b)}</span>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-sm text-gray-700 leading-snug break-words">{act.message}</p>
-                      <p className="text-[10px] text-gray-400 mt-0.5">
-                        {act.time ? new Date(act.time).toLocaleString() : ''}
-                      </p>
+                    <div className="h-2.5 bg-gray-200 rounded-full overflow-hidden">
+                      <div className="h-full bg-green-600 rounded-full" style={{ width: `${rate}%` }} />
                     </div>
                   </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+                )
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title={<span className="flex items-center gap-2"><Bell className="h-4 w-4 text-gray-500" /> {t('dashboard.recentActivity')}</span>}>
+          {data.activity.length === 0 ? (
+            <p className="text-sm text-gray-500 text-center py-10">{t('dashboard.noNotifications')}</p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {data.activity.map(n => (
+                <li key={n.id} className="flex items-start gap-3 py-3">
+                  <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${activityColors[n.type] || activityColors.info}`} />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-gray-800">{tx(n.title)}</p>
+                    <p className="text-sm text-gray-600 break-words">{n.message}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">{formatDateTime(n.created_at)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
       </div>
     </div>
   )

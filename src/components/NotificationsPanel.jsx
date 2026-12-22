@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { Bell, X, Check, Info, AlertTriangle, CheckCircle, AlertCircle } from 'lucide-react'
+import { Bell, X, Info, AlertTriangle, CheckCircle, AlertCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
+import { timeAgo } from '../lib/dates'
+import { tx } from '../lib/i18n'
 
 const typeIcons = {
   info: Info,
@@ -17,41 +20,46 @@ const typeColors = {
   danger: 'bg-red-50 text-red-600'
 }
 
+async function fetchNotifications(userId) {
+  const { data } = await supabase.from('notifications').select('*')
+    .eq('user_id', userId).order('created_at', { ascending: false }).limit(50)
+  return data
+}
+
 export default function NotificationsPanel() {
   const [open, setOpen] = useState(false)
   const [notifications, setNotifications] = useState([])
-  const [unreadCount, setUnreadCount] = useState(0)
+  const unreadCount = notifications.filter(n => !n.is_read).length
+  const { user } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
-    fetchNotifications()
-    const interval = setInterval(fetchNotifications, 30000)
-    return () => clearInterval(interval)
-  }, [])
-
-  async function fetchNotifications() {
-    const { data } = await supabase
-      .from('notifications')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-    if (data) {
-      setNotifications(data)
-      setUnreadCount(data.filter(n => !n.is_read).length)
+    let active = true
+    async function load() {
+      if (document.hidden) return
+      const rows = await fetchNotifications(user.id)
+      if (active && rows) setNotifications(rows)
     }
-  }
+    load()
+    const interval = setInterval(load, 30000)
+    document.addEventListener('visibilitychange', load)
+    window.addEventListener('rentmanager:notifications', load)
+    return () => {
+      active = false
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', load)
+      window.removeEventListener('rentmanager:notifications', load)
+    }
+  }, [user.id])
 
   async function markAsRead(id) {
     await supabase.from('notifications').update({ is_read: true }).eq('id', id)
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n))
-    setUnreadCount(prev => Math.max(0, prev - 1))
   }
 
   async function markAllRead() {
-    await supabase.from('notifications').update({ is_read: true }).eq('is_read', false)
+    await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false)
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
-    setUnreadCount(0)
   }
 
   function handleClick(notification) {
@@ -62,17 +70,9 @@ export default function NotificationsPanel() {
     }
   }
 
-  function timeAgo(date) {
-    const seconds = Math.floor((new Date() - new Date(date)) / 1000)
-    if (seconds < 60) return 'just now'
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
-    return `${Math.floor(seconds / 86400)}d ago`
-  }
-
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} className="relative p-2 hover:bg-gray-100 rounded-lg">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={tx('Notifications')} className="relative p-2 hover:bg-gray-100 rounded-lg">
         <Bell className="h-5 w-5 text-gray-500" />
         {unreadCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
@@ -84,7 +84,7 @@ export default function NotificationsPanel() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 max-h-[70vh] flex flex-col">
+          <div className="fixed inset-x-2 top-14 sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-96 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 max-h-[70vh] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
               <h3 className="text-sm font-semibold text-gray-800">Notifications</h3>
               <div className="flex items-center gap-2">
@@ -93,7 +93,7 @@ export default function NotificationsPanel() {
                     Mark all read
                   </button>
                 )}
-                <button onClick={() => setOpen(false)} className="p-1 hover:bg-gray-100 rounded-lg">
+                <button onClick={() => setOpen(false)} aria-label={tx('Close')} className="p-1 hover:bg-gray-100 rounded-lg">
                   <X className="h-4 w-4 text-gray-400" />
                 </button>
               </div>
@@ -108,10 +108,11 @@ export default function NotificationsPanel() {
                 notifications.map(n => {
                   const Icon = typeIcons[n.type] || Info
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={n.id}
                       onClick={() => handleClick(n)}
-                      className={`flex items-start gap-3 px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-gray-50 transition-colors ${!n.is_read ? 'bg-blue-50/30' : ''}`}
+                      className={`w-full text-start flex items-start gap-3 px-4 py-3 border-b border-gray-50 cursor-pointer hover:bg-gray-50 transition-colors ${!n.is_read ? 'bg-blue-50' : ''}`}
                     >
                       <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${typeColors[n.type] || typeColors.info}`}>
                         <Icon className="h-3.5 w-3.5" />
@@ -119,14 +120,14 @@ export default function NotificationsPanel() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <p className={`text-sm font-medium truncate ${!n.is_read ? 'text-gray-900' : 'text-gray-600'}`}>
-                            {n.title}
+                            {tx(n.title)}
                           </p>
                           {!n.is_read && <div className="w-2 h-2 bg-blue-500 rounded-full shrink-0" />}
                         </div>
                         <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
                         <p className="text-[10px] text-gray-400 mt-1">{timeAgo(n.created_at)}</p>
                       </div>
-                    </div>
+                    </button>
                   )
                 })
               )}

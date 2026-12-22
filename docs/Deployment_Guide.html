@@ -39,7 +39,7 @@
 
 <h1>RentManager - Complete Deployment Guide</h1>
 <p>Professional Property & Room Rental Management System</p>
-<p>Version 1.0.0 | Last Updated: July 2026</p>
+<p>Version 2.0.0</p>
 
 <h2>Table of Contents</h2>
 <ol>
@@ -80,7 +80,7 @@
         <tr><td>Vercel</td><td>https://vercel.com</td><td>Hosting & Deployment</td></tr>
         <tr><td>GitHub</td><td>https://github.com</td><td>Code Repository (optional but recommended)</td></tr>
     </table>
-    <p>You also need <strong>Node.js 18+</strong> installed on your computer.</p>
+    <p>You also need <strong>Node.js 22+</strong> installed on your computer.</p>
 </div>
 
 <h2>3. Database Setup (Supabase)</h2>
@@ -120,7 +120,7 @@
 <div class="step">
     <h3><span class="step-number">2</span>Run Business Logic</h3>
     <p>New Query → Paste contents of <span class="inline-code">supabase/business_logic.sql</span> → Run</p>
-    <div class="success">Creates apartment_stats view, unique constraints, sync triggers, delete protection triggers</div>
+    <div class="success">Creates unique constraints, sync triggers, delete protection triggers</div>
 </div>
 
 <div class="step">
@@ -136,9 +136,9 @@
 </div>
 
 <div class="step">
-    <h3><span class="step-number">5</span>Run Production RLS</h3>
-    <p>New Query → Paste contents of <span class="inline-code">supabase/production_rls.sql</span> → Run</p>
-    <div class="success">Sets up proper Row Level Security policies for all tables, storage buckets</div>
+    <h3><span class="step-number">5</span>Run the multi-landlord and v2 upgrades</h3>
+    <p>New Query → Paste contents of <span class="inline-code">supabase/multi_tenant_migration.sql</span> → Run. Then do the same with <span class="inline-code">supabase/v2_upgrade.sql</span></p>
+    <div class="success">Keeps every landlord's data private, protects the super admin role and adds the functions the app calls. v2_upgrade.sql is safe to run again. Never turn Row Level Security off: the anon key is public, so without it anyone can read and change all data</div>
 </div>
 
 <div class="warning">Run migrations in the exact order above. Each migration builds on the previous ones.</div>
@@ -168,9 +168,9 @@
     <h3><span class="step-number">3</span>Promote to Admin</h3>
     <p>Go to Supabase → SQL Editor → New Query:</p>
     <pre><code>-- Replace 'your-email@example.com' with your actual email
-UPDATE users SET role = 'admin'
+UPDATE users SET role = 'super_admin'
 WHERE email = 'your-email@example.com';</code></pre>
-    <div class="success">You are now the Super Administrator. Refresh the app - you'll see the "Admin Panel" in the sidebar.</div>
+    <div class="success">You are now the super admin. Other accounts stay landlords: each sees only their own data. Refresh the app - you'll see the "Admin Panel" in the sidebar.</div>
 </div>
 
 <h2>6. Deploy to Vercel</h2>
@@ -181,7 +181,7 @@ WHERE email = 'your-email@example.com';</code></pre>
 npm install -g vercel
 
 # Navigate to project folder
-cd "C:\The collage UTM Malaysia\Third Semster\Object Oriented Programing\slides\new\rental-management"
+cd rentmanager
 
 # Login to Vercel
 vercel login
@@ -286,18 +286,16 @@ supabase db dump --db-url postgresql://... > backup.sql</code></pre>
         <tr><td>User Management</td><td>View all users, change roles (admin/manager/staff/user), delete users</td></tr>
         <tr><td>System Overview</td><td>See entity counts, recent audit logs, recent notifications</td></tr>
         <tr><td>All Data</td><td>Browse all buildings, apartments, rooms, tenants, contracts, payments, bills, deposits, invoices with export</td></tr>
-        <tr><td>Database Stats</td><td>See table row counts, storage info</td></tr>
-    </table>
+        </table>
 </div>
 
 <div class="step">
     <h3>User Roles</h3>
     <table>
         <tr><th>Role</th><th>Access Level</th><th>Can Do</th></tr>
-        <tr><td><strong>Admin</strong></td><td>Full</td><td>Manage everything + users + admin dashboard</td></tr>
-        <tr><td>Manager</td><td>High</td><td>Manage all properties, tenants, contracts, payments</td></tr>
-        <tr><td>Staff</td><td>Medium</td><td>View all data, limited edits</td></tr>
-        <tr><td>User</td><td>Basic</td><td>Basic property management</td></tr>
+        <tr><td><strong>Super admin</strong></td><td>Full</td><td>Own data, plus the admin panel: all accounts, roles and data</td></tr>
+        <tr><td>Landlord (admin)</td><td>Own data</td><td>Everything in their own account. This is the role of every new account</td></tr>
+        <tr><td>Manager, Staff, User</td><td>Own data</td><td>Labels only for now: same access as a landlord, limited to their own account</td></tr>
     </table>
 </div>
 
@@ -365,17 +363,17 @@ vercel --prod</code></pre>
 <div class="step">
     <table>
         <tr><th>✅</th><th>Security Measure</th><th>Status</th></tr>
-        <tr><td>✅</td><td>Row Level Security (RLS) enabled on all tables</td><td>production_rls.sql</td></tr>
+        <tr><td>✅</td><td>Row Level Security (RLS) enabled on all tables</td><td>v2_upgrade.sql</td></tr>
         <tr><td>✅</td><td>Authentication required for all routes</td><td>ProtectedRoute component</td></tr>
-        <tr><td>✅</td><td>Role-Based Access Control (RBAC)</td><td>Admin/Manager/Staff/User roles</td></tr>
-        <tr><td>✅</td><td>Admin-only dashboard route</td><td>requiredRole="admin" on /admin</td></tr>
+        <tr><td>✅</td><td>Role-Based Access Control (RBAC)</td><td>Super admin only: enforced in the database, not just in the page</td></tr>
+        <tr><td>✅</td><td>Admin-only dashboard route</td><td>superAdminOnly on /admin</td></tr>
         <tr><td>✅</td><td>Soft deletes (data preserved)</td><td>deleted_at columns + triggers</td></tr>
-        <tr><td>✅</td><td>Audit logging</td><td>audit_logs table + workflow.js</td></tr>
+        <tr><td>✅</td><td>Audit logging</td><td>Written by the database functions</td></tr>
         <tr><td>✅</td><td>Password hashing</td><td>Handled by Supabase Auth (bcrypt)</td></tr>
         <tr><td>✅</td><td>JWT authentication</td><td>Supabase auto-generates JWTs</td></tr>
         <tr><td>✅</td><td>HTTPS/SSL</td><td>Vercel auto-provisions SSL</td></tr>
         <tr><td>✅</td><td>SQL injection protection</td><td>Supabase parameterized queries</td></tr>
-        <tr><td>✅</td><td>XSS protection</td><td>React auto-escapes + CSP headers</td></tr>
+        <tr><td>✅</td><td>XSS protection</td><td>React auto-escapes + CSP headers in vercel.json</td></tr>
         <tr><td>✅</td><td>Email verification</td><td>Configurable in Supabase Auth settings</td></tr>
         <tr><td>✅</td><td>Password reset flow</td><td>Login page → "Forgot Password?"</td></tr>
         <tr><td>✅</td><td>Input validation</td><td>Required fields, format validation, duplicate checks</td></tr>
@@ -393,7 +391,7 @@ vercel --prod</code></pre>
         <tr><td>Login not working</td><td>Check Supabase Auth → Settings → Add your Vercel URL to Redirect URLs</td></tr>
         <tr><td>Data not loading</td><td>Check RLS policies are running. Go to Supabase → Table Editor → Check policies</td></tr>
         <tr><td>"relation does not exist"</td><td>You haven't run the migration SQL. Run all migrations in order.</td></tr>
-        <tr><td>Admin panel not visible</td><td>Run: UPDATE users SET role = 'admin' WHERE email = 'your@email.com'</td></tr>
+        <tr><td>Admin panel not visible</td><td>Run: UPDATE users SET role = 'super_admin' WHERE email = 'your@email.com'</td></tr>
         <tr><td>Dark mode not persisting</td><td>Check browser localStorage is enabled</td></tr>
     </table>
 </div>
@@ -415,7 +413,7 @@ vercel --prod</code></pre>
     <h4>Quick Reference</h4>
     <div class="credential-item">
         <div class="credential-label">Project Files</div>
-        <div class="credential-value">supabase/schema.sql → business_logic.sql → integration_migration.sql → pro_upgrade.sql → production_rls.sql</div>
+        <div class="credential-value">supabase/schema.sql → business_logic.sql → integration_migration.sql → pro_upgrade.sql → multi_tenant_migration.sql → v2_upgrade.sql</div>
     </div>
     <div class="credential-item">
         <div class="credential-label">Environment Variables</div>
@@ -423,11 +421,11 @@ vercel --prod</code></pre>
     </div>
     <div class="credential-item">
         <div class="credential-label">Admin Route</div>
-        <div class="credential-value">/admin (requires role = 'admin')</div>
+        <div class="credential-value">/admin (requires role = 'super_admin')</div>
     </div>
     <div class="credential-item">
         <div class="credential-label">Make Yourself Admin</div>
-        <div class="credential-value">UPDATE users SET role = 'admin' WHERE email = 'your@email.com';</div>
+        <div class="credential-value">UPDATE users SET role = 'super_admin' WHERE email = 'your@email.com';</div>
     </div>
 </div>
 

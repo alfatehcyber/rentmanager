@@ -2,10 +2,11 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, DoorOpen, Users, FileText,
   CreditCard, Zap, BarChart3, Settings, LogOut, ChevronLeft,
-  ChevronRight, Home, Search, Shield
+  ChevronRight, Home, Search, Shield, Banknote, Receipt
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import { tx } from '../lib/i18n'
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, key: 'nav.dashboard' },
@@ -15,6 +16,8 @@ const navItems = [
   { to: '/tenants', icon: Users, key: 'nav.tenants' },
   { to: '/contracts', icon: FileText, key: 'nav.contracts' },
   { to: '/payments', icon: CreditCard, key: 'nav.payments' },
+  { to: '/invoices', icon: Receipt, key: 'nav.invoices' },
+  { to: '/deposits', icon: Banknote, key: 'nav.deposits' },
   { to: '/utilities', icon: Zap, key: 'nav.utilities' },
   { to: '/reports', icon: BarChart3, key: 'nav.reports' },
   { to: '/search', icon: Search, key: 'nav.search' },
@@ -35,8 +38,8 @@ export default function Sidebar({ collapsed, setCollapsed }) {
       style={{ [isRTL ? 'right' : 'left']: 0 }}
     >
       <div className="flex items-center justify-between p-4 border-b border-slate-700">
-        {!collapsed && <h1 className="text-lg font-bold text-blue-400">{t('app.name')}</h1>}
-        <button onClick={() => setCollapsed(!collapsed)} className="p-1 hover:bg-slate-700 rounded">
+        {!collapsed && <p className="text-lg font-bold text-blue-400">{t('app.name')}</p>}
+        <button onClick={() => setCollapsed(!collapsed)} aria-label={tx('Toggle menu')} className="p-1 hover:bg-slate-700 rounded">
           <ChevronIcon className={`h-5 w-5 transition-transform ${collapsed ? (isRTL ? '-rotate-180' : 'rotate-180') : ''}`} />
         </button>
       </div>

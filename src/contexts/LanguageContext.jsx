@@ -1,12 +1,16 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import en from '../translations/en.json'
 import ar from '../translations/ar.json'
+import { setLanguage } from '../lib/i18n'
 
 const translations = { en, ar }
 const LanguageContext = createContext(null)
 
+const lookup = (lang, path) => path.split('.').reduce((value, key) => value?.[key], translations[lang])
+
 export function LanguageProvider({ children }) {
-  const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'en')
+  const [lang, setLang] = useState(() => (localStorage.getItem('lang') === 'ar' ? 'ar' : 'en'))
+  setLanguage(lang) // before children render, so tx() already uses it
 
   useEffect(() => {
     localStorage.setItem('lang', lang)
@@ -14,18 +18,8 @@ export function LanguageProvider({ children }) {
     document.documentElement.lang = lang
   }, [lang])
 
-  function t(path) {
-    const keys = path.split('.')
-    let value = translations[lang]
-    for (const key of keys) {
-      value = value?.[key]
-    }
-    return value || path
-  }
-
-  function toggleLang() {
-    setLang(prev => prev === 'en' ? 'ar' : 'en')
-  }
+  const t = path => lookup(lang, path) || lookup('en', path) || path
+  const toggleLang = () => setLang(prev => (prev === 'en' ? 'ar' : 'en'))
 
   return (
     <LanguageContext.Provider value={{ lang, setLang, toggleLang, t, isRTL: lang === 'ar' }}>
