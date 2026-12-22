@@ -1,65 +1,60 @@
-import { useState, useEffect, useCallback } from 'react'
-import { supabase } from '../lib/supabase'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import toast from 'react-hot-toast'
+import { supabase, fetchAll, unwrap } from '../lib/supabase'
+import { useAuth } from '../contexts/AuthContext'
+import { tx } from '../lib/i18n'
 
-export function useSupabase(table, options = {}) {
-  const { select = '*', filters = [], orderBy = 'created_at', ascending = false, includeDeleted = false } = options
+// Loads the user's own rows of a table and offers CRUD on it. Row level security lets a super
+// admin read everyone's rows; those belong in the admin panel only. Pass includeDeleted to keep
+// removed rows, which pages need to show the names behind old contracts and payments.
+export function useSupabase(table, { includeDeleted = false, softDelete = true } = {}) {
+  const { user } = useAuth()
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const latest = useRef(0)
 
-  async function getCurrentUserId() {
-    const { data: { user } } = await supabase.auth.getUser()
-    return user?.id || null
-  }
-
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    let query = supabase.from(table).select(select)
-
-    if (!includeDeleted) {
-      query = query.is('deleted_at', null)
+  const refresh = useCallback(async () => {
+    const request = ++latest.current
+    try {
+      const rows = await fetchAll(() => {
+        const query = supabase.from(table).select('*').eq('user_id', user.id)
+        return (softDelete && !includeDeleted ? query.is('deleted_at', null) : query)
+          .order('created_at', { ascending: false }).order('id')
+      })
+      if (request !== latest.current) return
+      setData(rows)
+      setError(null)
+    } catch (err) {
+      if (request !== latest.current) return
+      setError(err)
+      toast.error(tx('Could not load data. Check your connection and try again.'), { id: 'load-error' })
     }
-
-    filters.forEach(f => {
-      if (f.value !== undefined && f.value !== null && f.value !== '') {
-        if (f.op === 'gte') query = query.gte(f.column, f.value)
-        else if (f.op === 'lte') query = query.lte(f.column, f.value)
-        else if (f.op === 'like') query = query.ilike(f.column, `%${f.value}%`)
-        else if (f.op === 'neq') query = query.neq(f.column, f.value)
-        else if (f.op === 'in') query = query.in(f.column, f.value)
-        else query = query.eq(f.column, f.value)
-      }
-    })
-
-    const { data: result, error: err } = await query.order(orderBy, { ascending })
-    if (err) setError(err)
-    else setData(result || [])
     setLoading(false)
-  }, [table, select, JSON.stringify(filters), orderBy, ascending, includeDeleted])
+  }, [table, includeDeleted, softDelete, user.id])
 
-  useEffect(() => { fetchData() }, [fetchData])
+  useEffect(() => {
+    const requests = latest
+    refresh()
+    return () => { requests.current++ } // drop answers that arrive after leaving the page
+  }, [refresh])
 
   const insert = async (record) => {
-    const userId = await getCurrentUserId()
-    const recordWithUserId = userId ? { ...record, user_id: userId } : record
-    const { data: result, error: err } = await supabase.from(table).insert(recordWithUserId).select().single()
-    if (err) throw err
-    await fetchData()
-    return result
+    const row = unwrap(await supabase.from(table).insert({ ...record, user_id: user.id }).select().single())
+    await refresh()
+    return row
   }
 
   const update = async (id, record) => {
-    const { data: result, error: err } = await supabase.from(table).update(record).eq('id', id).select().single()
-    if (err) throw err
-    await fetchData()
-    return result
+    const row = unwrap(await supabase.from(table).update(record).eq('id', id).select().single())
+    await refresh()
+    return row
   }
 
   const remove = async (id) => {
-    const { error: err } = await supabase.from(table).delete().eq('id', id)
-    if (err) throw err
-    await fetchData()
+    unwrap(await supabase.from(table).delete().eq('id', id))
+    await refresh()
   }
 
-  return { data, loading, error, insert, update, remove, refresh: fetchData }
+  return { data, loading, error, insert, update, remove, refresh }
 }

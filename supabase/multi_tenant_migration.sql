@@ -427,4 +427,4 @@ LEFT JOIN (
 -- 9. MAKE YOURSELF SUPER ADMIN
 -- =====================================================
 -- Run this manually after migration:
--- UPDATE users SET role = 'super_admin' WHERE email = 'khaled.abdullah@graduate.utm.my';
+-- UPDATE users SET role = 'super_admin' WHERE email = 'you@example.com';

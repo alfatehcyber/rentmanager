@@ -1,76 +1,105 @@
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --color-primary: #2563eb;
-    --color-primary-dark: #1d4ed8;
-    --color-sidebar: #1e293b;
-    --color-sidebar-hover: #334155;
-  }
+@theme {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif;
+}
 
+:root {
+  color-scheme: light;
+  --surface: #fff;
+}
+
+/*
+ * Dark mode. Pages use plain light utilities (bg-white, text-gray-800, bg-red-50 ...), so
+ * instead of a dark: variant on every element, the theme swaps the scales: neutrals are
+ * inverted, light tints become dark tints and coloured text becomes lighter. Solid fills
+ * (500 to 800) are unchanged. Print always uses the light theme.
+ */
+@media screen {
   .dark {
-    --color-primary: #3b82f6;
-    --color-primary-dark: #2563eb;
+    color-scheme: dark;
+    --surface: #1e293b;
+    --color-gray-50: #263449;
+    --color-gray-100: #2c3b52;
+    --color-gray-200: #3a4a61;
+    --color-gray-300: #52627a;
+    --color-gray-400: #8494ab;
+    --color-gray-500: #a3b1c5;
+    --color-gray-600: #c1ccda;
+    --color-gray-700: #d5dde8;
+    --color-gray-800: #e8edf4;
+    --color-gray-900: #f8fafc;
+    --color-blue-50: color-mix(in oklab, var(--color-blue-500) 14%, var(--surface));
+    --color-blue-100: color-mix(in oklab, var(--color-blue-500) 24%, var(--surface));
+    --color-blue-200: color-mix(in oklab, var(--color-blue-500) 40%, var(--surface));
+    --color-green-50: color-mix(in oklab, var(--color-green-500) 14%, var(--surface));
+    --color-green-100: color-mix(in oklab, var(--color-green-500) 24%, var(--surface));
+    --color-green-200: color-mix(in oklab, var(--color-green-500) 40%, var(--surface));
+    --color-yellow-50: color-mix(in oklab, var(--color-yellow-500) 14%, var(--surface));
+    --color-yellow-100: color-mix(in oklab, var(--color-yellow-500) 24%, var(--surface));
+    --color-yellow-200: color-mix(in oklab, var(--color-yellow-500) 40%, var(--surface));
+    --color-orange-50: color-mix(in oklab, var(--color-orange-500) 14%, var(--surface));
+    --color-orange-100: color-mix(in oklab, var(--color-orange-500) 24%, var(--surface));
+    --color-orange-200: color-mix(in oklab, var(--color-orange-500) 40%, var(--surface));
+    --color-red-50: color-mix(in oklab, var(--color-red-500) 14%, var(--surface));
+    --color-red-100: color-mix(in oklab, var(--color-red-500) 24%, var(--surface));
+    --color-red-200: color-mix(in oklab, var(--color-red-500) 40%, var(--surface));
+    --color-purple-50: color-mix(in oklab, var(--color-purple-500) 14%, var(--surface));
+    --color-purple-100: color-mix(in oklab, var(--color-purple-500) 24%, var(--surface));
+    --color-purple-200: color-mix(in oklab, var(--color-purple-500) 40%, var(--surface));
+    --color-indigo-50: color-mix(in oklab, var(--color-indigo-500) 14%, var(--surface));
+    --color-indigo-100: color-mix(in oklab, var(--color-indigo-500) 24%, var(--surface));
+    --color-indigo-200: color-mix(in oklab, var(--color-indigo-500) 40%, var(--surface));
   }
+  .dark body, .dark .min-h-screen.bg-gray-50 { background-color: #0f172a; }
+  .dark :is(.text-blue-600, .text-blue-700, .text-blue-800) { color: color-mix(in oklab, var(--color-blue-500) 55%, white); }
+  .dark :is(.text-green-600, .text-green-700, .text-green-800) { color: color-mix(in oklab, var(--color-green-500) 55%, white); }
+  .dark :is(.text-yellow-600, .text-yellow-700, .text-yellow-800) { color: color-mix(in oklab, var(--color-yellow-500) 55%, white); }
+  .dark :is(.text-orange-600, .text-orange-700, .text-orange-800) { color: color-mix(in oklab, var(--color-orange-500) 55%, white); }
+  .dark :is(.text-red-600, .text-red-700, .text-red-800) { color: color-mix(in oklab, var(--color-red-500) 55%, white); }
+  .dark :is(.text-purple-600, .text-purple-700, .text-purple-800) { color: color-mix(in oklab, var(--color-purple-500) 55%, white); }
+  .dark :is(.text-indigo-600, .text-indigo-700, .text-indigo-800) { color: color-mix(in oklab, var(--color-indigo-500) 55%, white); }
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+@layer utilities {
+  .bg-white { background-color: var(--surface); }
 }
 
-.dark * {
-  scrollbar-color: #475569 transparent;
-}
+@layer base {
+  /* The default border colour was the text colour, which drew heavy black rules. */
+  *, ::before, ::after { border-color: var(--color-gray-200); }
 
-body {
-  @apply bg-gray-50 text-gray-900 antialiased;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-font-smoothing: antialiased;
-}
-
-.dark body {
-  @apply bg-gray-900 text-gray-100;
-}
-
-input, select, textarea, button {
-  font-size: 16px;
-}
-
-@media (min-width: 640px) {
-  input, select, textarea, button {
-    font-size: 0.875rem;
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  * { scrollbar-width: thin; scrollbar-color: var(--color-gray-300) transparent; }
+
+  button:not(:disabled), select, [role="button"] { cursor: pointer; }
+
+  :focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+
+  input, select, textarea { background-color: var(--surface); }
+  input::placeholder, textarea::placeholder { color: var(--color-gray-500); }
 }
 
-table {
-  min-width: 100%;
-}
-
-[dir="rtl"] {
-  text-align: right;
-}
-
-input[type="text"],
-input[type="email"],
-input[type="password"],
-input[type="number"],
-input[type="date"],
-input[type="month"],
-select,
-textarea {
-  appearance: auto;
-}
-
+/* 16px stops iOS from zooming into inputs. */
 @media (max-width: 639px) {
-  .modal-full-mobile {
-    margin: 0;
-    border-radius: 1rem 1rem 0 0;
-    max-height: 95vh;
-  }
+  input, select, textarea { font-size: 16px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 1.5s !important; }
 }
 
 @media print {
-  .no-print { display: none !important; }
-  body { background: white !important; }
+  .no-print, aside, header, [data-toaster] { display: none !important; }
+  body, main { background: white !important; }
+  main, .overflow-x-auto { overflow: visible !important; }
+  /* While a receipt or invoice is open, print only that sheet. */
+  body:has(.print-sheet) #root, [role="dialog"]:has(.print-sheet) > :first-child { display: none; }
+  :has(> [role="dialog"]) { position: static !important; }
+  [role="dialog"] { max-width: none !important; max-height: none !important; box-shadow: none !important; }
+  [role="dialog"] * { overflow: visible !important; }
 }

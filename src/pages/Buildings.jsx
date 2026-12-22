@@ -1,492 +1,157 @@
-import { useState, useEffect, useMemo } from 'react'
-import { supabase } from '../lib/supabase'
+import { useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
+import { AlertTriangle, ArrowLeft, Building2, DollarSign, DoorOpen, Edit2, Eye, Home, Plus, Trash2, TrendingUp } from 'lucide-react'
+import { useFinancials } from '../hooks/useFinancials'
 import { useSupabase } from '../hooks/useSupabase'
 import { useLanguage } from '../contexts/LanguageContext'
 import DataTable from '../components/DataTable'
 import Modal from '../components/Modal'
+import Spinner from '../components/Spinner'
+import StatCard from '../components/StatCard'
+import StatusBadge, { statusLabel } from '../components/StatusBadge'
+import { Button, DeleteDialog, Field, Form, IconButton, Input, PageHeader, Textarea } from '../components/ui'
 import { formatCurrency } from '../lib/currency'
-import toast from 'react-hot-toast'
-import { Plus, Edit2, Trash2, AlertTriangle, Building2, Home, DoorOpen, DollarSign, TrendingUp, ArrowLeft, Eye } from 'lucide-react'
+import { tx } from '../lib/i18n'
+import { ROOM_TYPES } from '../lib/labels'
+import { sumBy } from '../lib/payments'
 
-const emptyBuilding = { name: '', address: '', city: '', notes: '' }
+function BuildingForm({ building, insert, update, onClose }) {
+  const { t } = useLanguage()
+  const [form, setForm] = useState({
+    name: building?.name || '', address: building?.address || '', city: building?.city || '', notes: building?.notes || ''
+  })
+  const bind = key => ({ value: form[key], onChange: e => setForm({ ...form, [key]: e.target.value }) })
+  return (
+    <Form submitLabel={tx(building ? 'Save' : 'Create')} onCancel={onClose} onSubmit={async () => {
+      await (building ? update(building.id, form) : insert(form))
+      toast.success(tx(building ? 'Building updated' : 'Building created'))
+      onClose()
+    }}>
+      <Field label={t('buildings.buildingName')} required><Input {...bind('name')} required /></Field>
+      <Field label={t('buildings.address')} required><Input {...bind('address')} required /></Field>
+      <Field label={t('buildings.city')} required><Input {...bind('city')} required /></Field>
+      <Field label={t('buildings.notes')}><Textarea {...bind('notes')} /></Field>
+    </Form>
+  )
+}
+
+const rate = (occupied, total) => `${total ? Math.round((occupied / total) * 100) : 0}%`
+
+function BuildingDetails({ building, apartments, rooms, figures, onBack, onEdit }) {
+  const { t, isRTL } = useLanguage()
+  const occupied = rooms.filter(r => r.status === 'occupied').length
+  const apartmentNumber = Object.fromEntries(apartments.map(a => [a.id, a.apartment_number]))
+  const roomCount = id => rooms.filter(r => r.apartment_id === id).length
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={onBack} aria-label={tx('Back')} className="p-2 hover:bg-gray-100 rounded-lg">
+          <ArrowLeft className={`h-5 w-5 text-gray-600 ${isRTL ? 'rotate-180' : ''}`} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-800">{building.name}</h1>
+          <p className="text-gray-500 text-xs sm:text-sm">{building.address}, {building.city}</p>
+        </div>
+        <Button variant="secondary" icon={Edit2} onClick={onEdit}>{tx('Edit')}</Button>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <StatCard icon={Home} label={t('nav.apartments')} value={apartments.length} color="blue" />
+        <StatCard icon={DoorOpen} label={tx('Occupied rooms')} value={`${occupied} / ${rooms.length}`} color="purple" />
+        <StatCard icon={TrendingUp} label={t('dashboard.occupancyRate')} value={rate(occupied, rooms.length)} color="indigo" />
+        <StatCard icon={DollarSign} label={tx('Monthly rent')} value={formatCurrency(figures?.monthly_revenue)} color="green" />
+        <StatCard icon={AlertTriangle} label={tx('Due now')} value={formatCurrency(figures?.outstanding_payments)} color="red" />
+        <StatCard icon={DollarSign} label={tx('Net after utilities')} value={formatCurrency(figures?.net_income)} color="blue" />
+      </div>
+      {building.notes && <p className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 text-sm text-gray-700 whitespace-pre-line">{building.notes}</p>}
+      <h2 className="text-lg font-semibold text-gray-800">{t('nav.apartments')}</h2>
+      <DataTable data={apartments} searchPlaceholder={t('apartments.searchPlaceholder')} columns={[
+        { key: 'apartment_number', label: t('apartments.apartmentNumber') },
+        { key: 'floor_number', label: t('apartments.floorNumber') },
+        { key: 'num_rooms', label: t('apartments.numberOfRooms'), render: (v, r) => `${roomCount(r.id)} / ${v}` },
+        { key: 'num_bathrooms', label: t('apartments.bathrooms') }
+      ]} />
+      <h2 className="text-lg font-semibold text-gray-800">{t('nav.rooms')}</h2>
+      <DataTable data={rooms} searchPlaceholder={t('rooms.searchPlaceholder')} columns={[
+        { key: 'room_number', label: t('rooms.roomNumber') },
+        { key: 'apartment_id', label: t('rooms.apartment'), searchValue: r => apartmentNumber[r.apartment_id], render: v => apartmentNumber[v] },
+        { key: 'room_type', label: t('rooms.roomType'), searchValue: r => tx(ROOM_TYPES[r.room_type]), render: v => tx(ROOM_TYPES[v]) },
+        { key: 'monthly_rent', label: t('rooms.monthlyRent'), render: v => formatCurrency(v) },
+        { key: 'status', label: t('rooms.status'), searchValue: r => statusLabel(r.status), render: v => <StatusBadge status={v} /> }
+      ]} />
+    </div>
+  )
+}
 
 export default function Buildings() {
   const { t } = useLanguage()
   const { data: buildings, loading, insert, update, remove } = useSupabase('buildings')
   const { data: apartments } = useSupabase('apartments')
   const { data: rooms } = useSupabase('rooms')
-  const [financials, setFinancials] = useState([])
-  const [financialsLoading, setFinancialsLoading] = useState(true)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(emptyBuilding)
-  const [saving, setSaving] = useState(false)
-  const [deleteConfirm, setDeleteConfirm] = useState(null)
-  const [error, setError] = useState('')
-  const [selectedBuilding, setSelectedBuilding] = useState(null)
+  const financials = useFinancials('building_financials', 'building_id', buildings)
+  const [openId, setOpenId] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const close = () => setDialog(null)
+  const open = buildings.find(b => b.id === openId)
 
-  useEffect(() => {
-    fetchFinancials()
-  }, [])
-
-  async function fetchFinancials() {
-    setFinancialsLoading(true)
-    const { data, error } = await supabase.from('building_financials').select('*')
-    if (!error) setFinancials(data || [])
-    setFinancialsLoading(false)
-  }
-
-  const financialsMap = useMemo(() => {
-    const map = {}
-    financials.forEach(f => { map[f.building_id] = f })
-    return map
-  }, [financials])
-
-  const apartmentCountByBuilding = useMemo(() => {
-    const counts = {}
-    apartments.forEach(a => {
-      counts[a.building_id] = (counts[a.building_id] || 0) + 1
-    })
-    return counts
-  }, [apartments])
-
-  const roomCountByBuilding = useMemo(() => {
-    const counts = {}
-    apartments.forEach(apt => {
-      const aptRooms = rooms.filter(r => r.apartment_id === apt.id)
-      counts[apt.building_id] = (counts[apt.building_id] || 0) + aptRooms.length
-    })
-    return counts
+  const roomsIn = useMemo(() => {
+    const buildingOf = Object.fromEntries(apartments.map(a => [a.id, a.building_id]))
+    return id => rooms.filter(r => buildingOf[r.apartment_id] === id)
   }, [apartments, rooms])
+  const apartmentsIn = id => apartments.filter(a => a.building_id === id)
+  const occupied = rooms.filter(r => r.status === 'occupied').length
+  const all = Object.values(financials)
 
-  const selectedBuildingApartments = useMemo(() => {
-    if (!selectedBuilding) return []
-    return apartments.filter(a => a.building_id === selectedBuilding.id)
-  }, [apartments, selectedBuilding])
-
-  const selectedBuildingRooms = useMemo(() => {
-    if (!selectedBuilding) return []
-    const aptIds = apartments.filter(a => a.building_id === selectedBuilding.id).map(a => a.id)
-    return rooms.filter(r => aptIds.includes(r.apartment_id))
-  }, [apartments, rooms, selectedBuilding])
-
-  const stats = useMemo(() => {
-    const totalBuildings = buildings.length
-    const totalApartments = apartments.length
-    const totalRooms = rooms.length
-    const occupiedRooms = rooms.filter(r => r.status === 'occupied').length
-    const occupancyRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0
-    const totalRevenue = financials.reduce((sum, f) => sum + Number(f.monthly_revenue || 0), 0)
-    const totalOutstanding = financials.reduce((sum, f) => sum + Number(f.outstanding_payments || 0), 0)
-    return { totalBuildings, totalApartments, totalRooms, occupancyRate, totalRevenue, totalOutstanding }
-  }, [buildings, apartments, rooms, financials])
-
-  function openAdd() {
-    setEditing(null)
-    setForm(emptyBuilding)
-    setError('')
-    setModalOpen(true)
-  }
-
-  function openEdit(b) {
-    setEditing(b)
-    setForm({ name: b.name, address: b.address, city: b.city, notes: b.notes || '' })
-    setError('')
-    setModalOpen(true)
-  }
-
-  async function handleSave(e) {
-    e.preventDefault()
-    setSaving(true)
-    try {
-      if (editing) {
-        await update(editing.id, form)
-        toast.success('Building updated successfully')
-      } else {
-        await insert(form)
-        toast.success('Building created successfully')
-      }
-      setModalOpen(false)
-    } catch (err) {
-      toast.error(err.message || 'Failed to save building')
-      setSaving(false)
-      return
-    }
-    setSaving(false)
-  }
-
-  async function handleDelete() {
-    const aptCount = apartmentCountByBuilding[deleteConfirm.id] || 0
-    if (aptCount > 0) {
-      toast.error(`Cannot delete "${deleteConfirm.name}" — it has ${aptCount} apartment(s). Remove all apartments first.`)
-      setDeleteConfirm(null)
-      return
-    }
-    try {
-      await remove(deleteConfirm.id)
-      toast.success('Building deleted successfully')
-      setDeleteConfirm(null)
-    } catch (err) {
-      toast.error(err.message || 'Cannot delete this building.')
-      setDeleteConfirm(null)
-    }
-  }
-
-  const statusColors = {
-    available: 'bg-green-100 text-green-700',
-    occupied: 'bg-red-100 text-red-700',
-    reserved: 'bg-yellow-100 text-yellow-700',
-    maintenance: 'bg-gray-100 text-gray-700'
-  }
-
-  if (selectedBuilding) {
-    const fin = financialsMap[selectedBuilding.id] || {}
-    const aptCount = apartmentCountByBuilding[selectedBuilding.id] || 0
-    const rmCount = roomCountByBuilding[selectedBuilding.id] || 0
-    const occupied = selectedBuildingRooms.filter(r => r.status === 'occupied').length
-    const available = selectedBuildingRooms.filter(r => r.status === 'available').length
-    const occRate = rmCount > 0 ? Math.round((occupied / rmCount) * 100) : 0
-
-    const roomColumns = [
-      { key: 'room_number', label: t('rooms.roomNumber'), render: (v) => <span className="font-medium">{v}</span> },
-      { key: 'status', label: t('rooms.status'), render: (v) => <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[v] || ''}`}>{v}</span> },
-      { key: 'monthly_rent', label: t('rooms.monthlyRent'), render: (v) => <span className="font-medium">{formatCurrency(v)}</span> },
-      { key: 'room_type', label: t('rooms.roomType'), render: (v) => v || '-' },
-      { key: 'room_size', label: t('rooms.roomSize'), render: (v) => v || '-' }
-    ]
-
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button onClick={() => setSelectedBuilding(null)} className="p-2 hover:bg-gray-100 rounded-lg">
-              <ArrowLeft className="h-5 w-5 text-gray-600" />
-            </button>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-800">{selectedBuilding.name}</h1>
-              <p className="text-gray-500 text-xs sm:text-sm">{selectedBuilding.address}, {selectedBuilding.city}</p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={() => { openEdit(selectedBuilding) }} className="flex items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm font-medium">
-              <Edit2 className="h-4 w-4" /> {t('buildings.editBuilding')}
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
-          <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-            <div className="flex items-center gap-2 mb-1">
-              <Home className="h-4 w-4 text-blue-500" />
-              <span className="text-xs text-gray-500">{t('buildings.apartments') || 'Apartments'}</span>
-            </div>
-            <p className="text-lg sm:text-xl font-bold text-gray-800">{aptCount}</p>
-          </div>
-          <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-            <div className="flex items-center gap-2 mb-1">
-              <DoorOpen className="h-4 w-4 text-purple-500" />
-              <span className="text-xs text-gray-500">{t('buildings.totalRooms') || 'Total Rooms'}</span>
-            </div>
-            <p className="text-lg sm:text-xl font-bold text-gray-800">{rmCount}</p>
-          </div>
-          <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-            <div className="flex items-center gap-2 mb-1">
-              <DoorOpen className="h-4 w-4 text-green-500" />
-              <span className="text-xs text-gray-500">{t('buildings.occupied') || 'Occupied'}</span>
-            </div>
-            <p className="text-lg sm:text-xl font-bold text-gray-800">{occupied}</p>
-          </div>
-          <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-            <div className="flex items-center gap-2 mb-1">
-              <DoorOpen className="h-4 w-4 text-yellow-500" />
-              <span className="text-xs text-gray-500">{t('buildings.available') || 'Available'}</span>
-            </div>
-            <p className="text-lg sm:text-xl font-bold text-gray-800">{available}</p>
-          </div>
-          <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-            <div className="flex items-center gap-2 mb-1">
-              <TrendingUp className="h-4 w-4 text-indigo-500" />
-              <span className="text-xs text-gray-500">{t('dashboard.occupancyRate')}</span>
-            </div>
-            <p className="text-lg sm:text-xl font-bold text-gray-800">{occRate}%</p>
-          </div>
-          <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-            <div className="flex items-center gap-2 mb-1">
-              <DollarSign className="h-4 w-4 text-green-500" />
-              <span className="text-xs text-gray-500">{t('buildings.revenue') || 'Revenue'}</span>
-            </div>
-            <p className="text-lg sm:text-xl font-bold text-green-600">{formatCurrency(fin.monthly_revenue || 0)}</p>
-          </div>
-        </div>
-
-        {selectedBuilding.notes && (
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
-            <p className="text-xs text-gray-500 mb-1">{t('buildings.notes')}</p>
-            <p className="text-sm text-gray-700">{selectedBuilding.notes}</p>
-          </div>
-        )}
-
-        <div>
-          <h2 className="text-base sm:text-lg font-semibold text-gray-800 mb-2">{t('buildings.apartments') || 'Apartments'}</h2>
-          {selectedBuildingApartments.length === 0 ? (
-            <div className="bg-white rounded-xl p-8 shadow-sm border border-gray-100 text-center text-gray-400">
-              {t('common.noData')}
-            </div>
-          ) : (
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col">
-              <div className="overflow-x-auto -mx-px">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-gray-50">
-                      <th className="text-start text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 sm:px-6 py-3">{t('apartments.apartmentNumber')}</th>
-                      <th className="text-start text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 sm:px-6 py-3">{t('apartments.floorNumber')}</th>
-                      <th className="text-start text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 sm:px-6 py-3">{t('apartments.numberOfRooms')}</th>
-                      <th className="text-start text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 sm:px-6 py-3">{t('apartments.bathrooms')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {selectedBuildingApartments.map(apt => (
-                      <tr key={apt.id} className="hover:bg-gray-50">
-                        <td className="px-4 sm:px-6 py-3 font-medium text-gray-800">#{apt.apartment_number}</td>
-                        <td className="px-4 sm:px-6 py-3 text-gray-600">{apt.floor_number}</td>
-                        <td className="px-4 sm:px-6 py-3 text-gray-600">{apt.num_rooms}</td>
-                        <td className="px-4 sm:px-6 py-3 text-gray-600">{apt.num_bathrooms}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {selectedBuildingRooms.length > 0 && (
-          <div>
-            <h2 className="text-base sm:text-lg font-semibold text-gray-800 mb-2">{t('rooms.title')}</h2>
-            <DataTable columns={roomColumns} data={selectedBuildingRooms} searchPlaceholder={t('rooms.searchPlaceholder')} />
-          </div>
-        )}
-
-        <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? t('buildings.editBuilding') : t('buildings.addBuilding')}>
-          <form onSubmit={handleSave} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.buildingName')} *</label>
-              <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.address')} *</label>
-              <input type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.city')} *</label>
-              <input type="text" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.notes')}</label>
-              <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" rows={3} />
-            </div>
-            <div className="flex justify-end gap-3 pt-4">
-              <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">{t('buildings.cancel')}</button>
-              <button type="submit" disabled={saving} className="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium">
-                {saving ? t('buildings.saving') : editing ? t('buildings.update') : t('buildings.create')}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      </div>
-    )
-  }
-
-  const buildingColumns = [
-    { key: 'name', label: t('buildings.buildingName'), render: (v) => <span className="font-medium text-gray-800">{v}</span> },
+  const columns = [
+    { key: 'name', label: t('buildings.buildingName'), searchValue: r => r.name, render: v => <span className="font-medium">{v}</span> },
     { key: 'address', label: t('buildings.address') },
     { key: 'city', label: t('buildings.city') },
+    { id: 'apartments', key: 'id', label: t('nav.apartments'), render: v => apartmentsIn(v).length },
     {
-      key: 'apartments_count', label: t('buildings.apartments') || 'Apts',
-      render: (_, row) => {
-        const fin = financialsMap[row.id] || {}
-        return <span className="font-medium">{fin.total_apartments || apartmentCountByBuilding[row.id] || 0}</span>
-      }
+      id: 'rooms', key: 'id', label: tx('Occupied rooms'),
+      render: v => { const list = roomsIn(v); return `${list.filter(r => r.status === 'occupied').length} / ${list.length}` }
     },
+    { id: 'rent', key: 'id', label: tx('Monthly rent'), render: v => formatCurrency(financials[v]?.monthly_revenue) },
+    { id: 'due', key: 'id', label: tx('Due now'), render: v => formatCurrency(financials[v]?.outstanding_payments) },
     {
-      key: 'rooms_count', label: t('buildings.rooms') || 'Rooms',
-      render: (_, row) => {
-        const fin = financialsMap[row.id] || {}
-        return <span>{fin.total_rooms || roomCountByBuilding[row.id] || 0}</span>
-      }
-    },
-    {
-      key: 'occupancy', label: t('dashboard.occupancyRate'),
-      render: (_, row) => {
-        const fin = financialsMap[row.id] || {}
-        const rate = fin.occupancy_rate ? Math.round(Number(fin.occupancy_rate)) : 0
-        const color = rate >= 80 ? 'text-green-600' : rate >= 50 ? 'text-yellow-600' : 'text-red-500'
-        return <span className={`font-medium ${color}`}>{rate}%</span>
-      }
-    },
-    {
-      key: 'revenue', label: t('buildings.revenue') || 'Revenue',
-      render: (_, row) => {
-        const fin = financialsMap[row.id] || {}
-        return <span className="font-medium text-green-600">{formatCurrency(fin.monthly_revenue || 0)}</span>
-      }
-    },
-    {
-      key: 'outstanding', label: t('buildings.outstanding') || 'Outstanding',
-      render: (_, row) => {
-        const fin = financialsMap[row.id] || {}
-        const val = Number(fin.outstanding_payments || 0)
-        return <span className={`font-medium ${val > 0 ? 'text-red-500' : 'text-gray-500'}`}>{formatCurrency(val)}</span>
-      }
-    },
-    {
-      key: 'actions', label: t('buildings.actions'),
-      render: (_, row) => (
-        <div className="flex gap-2">
-          <button onClick={(e) => { e.stopPropagation(); setSelectedBuilding(row) }} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600" title="View details">
-            <Eye className="h-4 w-4" />
-          </button>
-          <button onClick={(e) => { e.stopPropagation(); openEdit(row) }} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600">
-            <Edit2 className="h-4 w-4" />
-          </button>
-          <button onClick={(e) => { e.stopPropagation(); setDeleteConfirm(row) }} className="p-1.5 hover:bg-red-50 rounded-lg text-red-600">
-            <Trash2 className="h-4 w-4" />
-          </button>
+      key: 'actions', label: t('common.actions'),
+      render: (_, r) => (
+        <div className="flex gap-0.5">
+          <IconButton icon={Eye} label={tx('View details')} onClick={() => setOpenId(r.id)} />
+          <IconButton icon={Edit2} color="blue" label={tx('Edit')} onClick={() => setDialog({ type: 'form', building: r })} />
+          <IconButton icon={Trash2} color="red" label={apartmentsIn(r.id).length ? tx('Remove its apartments first') : tx('Delete')}
+            disabled={apartmentsIn(r.id).length > 0} onClick={() => setDialog({ type: 'delete', building: r })} />
         </div>
       )
     }
   ]
 
-  const inputClass = "w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-800">{t('buildings.title')}</h1>
-          <p className="text-gray-500 text-xs sm:text-sm">{t('buildings.subtitle')}</p>
-        </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium whitespace-nowrap">
-          <Plus className="h-4 w-4" /> {t('buildings.addBuilding')}
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
-        <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-2 mb-1">
-            <Building2 className="h-4 w-4 text-blue-500" />
-            <span className="text-xs text-gray-500">{t('dashboard.totalBuildings')}</span>
-          </div>
-          <p className="text-lg sm:text-xl font-bold text-gray-800">{stats.totalBuildings}</p>
-        </div>
-        <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-2 mb-1">
-            <Home className="h-4 w-4 text-indigo-500" />
-            <span className="text-xs text-gray-500">{t('dashboard.totalApartments')}</span>
-          </div>
-          <p className="text-lg sm:text-xl font-bold text-gray-800">{stats.totalApartments}</p>
-        </div>
-        <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-2 mb-1">
-            <DoorOpen className="h-4 w-4 text-purple-500" />
-            <span className="text-xs text-gray-500">{t('dashboard.totalRooms')}</span>
-          </div>
-          <p className="text-lg sm:text-xl font-bold text-gray-800">{stats.totalRooms}</p>
-        </div>
-        <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-2 mb-1">
-            <TrendingUp className="h-4 w-4 text-green-500" />
-            <span className="text-xs text-gray-500">{t('dashboard.occupancyRate')}</span>
-          </div>
-          <p className="text-lg sm:text-xl font-bold text-gray-800">{stats.occupancyRate}%</p>
-        </div>
-        <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-2 mb-1">
-            <DollarSign className="h-4 w-4 text-green-500" />
-            <span className="text-xs text-gray-500">{t('buildings.revenue') || 'Revenue'}</span>
-          </div>
-          <p className="text-lg sm:text-xl font-bold text-green-600">{formatCurrency(stats.totalRevenue)}</p>
-        </div>
-        <div className="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-2 mb-1">
-            <AlertTriangle className="h-4 w-4 text-red-500" />
-            <span className="text-xs text-gray-500">{t('buildings.outstanding') || 'Outstanding'}</span>
-          </div>
-          <p className="text-lg sm:text-xl font-bold text-red-500">{formatCurrency(stats.totalOutstanding)}</p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" /></div>
+      {open ? (
+        <BuildingDetails building={open} apartments={apartmentsIn(open.id)} rooms={roomsIn(open.id)} figures={financials[open.id]}
+          onBack={() => setOpenId(null)} onEdit={() => setDialog({ type: 'form', building: open })} />
       ) : (
-        <DataTable columns={buildingColumns} data={buildings} searchPlaceholder={t('buildings.searchPlaceholder')} />
+        <>
+          <PageHeader title={t('buildings.title')} subtitle={t('buildings.subtitle')}>
+            <Button icon={Plus} onClick={() => setDialog({ type: 'form' })}>{t('buildings.addBuilding')}</Button>
+          </PageHeader>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <StatCard icon={Building2} label={t('buildings.totalBuildings')} value={buildings.length} color="blue" />
+            <StatCard icon={Home} label={t('buildings.totalApartments')} value={apartments.length} color="indigo" />
+            <StatCard icon={DoorOpen} label={t('buildings.totalRooms')} value={rooms.length} color="purple" />
+            <StatCard icon={TrendingUp} label={t('buildings.occupancyRate')} value={rate(occupied, rooms.length)} color="yellow" />
+            <StatCard icon={DollarSign} label={tx('Monthly rent')} value={formatCurrency(sumBy(all, f => Number(f.monthly_revenue)))} color="green" />
+            <StatCard icon={AlertTriangle} label={tx('Due now')} value={formatCurrency(sumBy(all, f => Number(f.outstanding_payments)))} color="red" />
+          </div>
+          {loading ? <Spinner /> : <DataTable columns={columns} data={buildings} onRowClick={r => setOpenId(r.id)} searchPlaceholder={t('buildings.searchPlaceholder')} />}
+        </>
       )}
-
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? t('buildings.editBuilding') : t('buildings.addBuilding')}>
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.buildingName')} *</label>
-            <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.address')} *</label>
-            <input type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputClass} required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.city')} *</label>
-            <input type="text" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={inputClass} required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildings.notes')}</label>
-            <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputClass} rows={3} />
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
-            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">{t('buildings.cancel')}</button>
-            <button type="submit" disabled={saving} className="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium">
-              {saving ? t('buildings.saving') : editing ? t('buildings.update') : t('buildings.create')}
-            </button>
-          </div>
-        </form>
+      <Modal isOpen={dialog?.type === 'form'} onClose={close} title={dialog?.building ? t('buildings.editBuilding') : t('buildings.addBuilding')}>
+        <BuildingForm building={dialog?.building} insert={insert} update={update} onClose={close} />
       </Modal>
-
-      <Modal isOpen={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} title={t('buildings.deleteBuilding')} size="sm">
-        {(() => {
-          const aptCount = apartmentCountByBuilding[deleteConfirm?.id] || 0
-          if (aptCount > 0) {
-            return (
-              <div>
-                <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg mb-4">
-                  <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0" />
-                  <div>
-                    <p className="text-sm font-medium text-yellow-700">Cannot delete this building</p>
-                    <p className="text-xs text-yellow-600 mt-1">It has {aptCount} apartment(s). Remove all apartments first.</p>
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <button onClick={() => setDeleteConfirm(null)} className="px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">{t('buildings.cancel')}</button>
-                </div>
-              </div>
-            )
-          }
-          return (
-            <div>
-              <p className="text-gray-600 mb-2">{t('buildings.deleteConfirm')} <strong>{deleteConfirm?.name}</strong>?</p>
-              <p className="text-gray-400 text-sm mb-6">{t('buildings.deleteWarning')}</p>
-              <div className="flex justify-end gap-3">
-                <button onClick={() => setDeleteConfirm(null)} className="px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">{t('buildings.cancel')}</button>
-                <button onClick={handleDelete} className="px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium">{t('buildings.delete')}</button>
-              </div>
-            </div>
-          )
-        })()}
-      </Modal>
+      <DeleteDialog item={dialog?.type === 'delete' && dialog.building} title={t('buildings.deleteBuilding')} onClose={close}
+        onDelete={b => remove(b.id)} message={tx('Delete "{name}"?', { name: dialog?.building?.name })} />
     </div>
   )
 }

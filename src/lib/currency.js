@@ -1,29 +1,16 @@
 const CURRENCY_SYMBOL = 'RM'
-const CURRENCY_CODE = 'MYR'
 
-function formatCurrency(value) {
-  const num = Number(value) || 0
-  return `${CURRENCY_SYMBOL} ${num.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+// The no-break space and direction marks keep "RM 500.00" in order inside Arabic text.
+const wrap = text => `\u2066${CURRENCY_SYMBOL}\u00a0${text}\u2069`
+
+export function formatCurrency(value) {
+  return wrap((Number(value) || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 }
 
-function formatCurrencyShort(value) {
-  const num = Number(value) || 0
-  return `${CURRENCY_SYMBOL} ${num.toLocaleString('en-MY')}`
+export function formatCurrencyShort(value) {
+  return wrap((Number(value) || 0).toLocaleString('en-MY'))
 }
 
-function parseCurrency(str) {
-  if (typeof str === 'number') return str
-  return parseFloat(String(str).replace(/[RM,\s]/g, '')) || 0
-}
-
-function generateReceiptNumber(id) {
+export function generateReceiptNumber(id) {
   return 'RCV-' + (id || '').slice(0, 8).toUpperCase()
 }
-
-function generateInvoiceNumber(month) {
-  const now = new Date()
-  const m = month || `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`
-  return `INV-${m}-${String(Math.floor(Math.random() * 9000) + 1000)}`
-}
-
-export { CURRENCY_SYMBOL, CURRENCY_CODE, formatCurrency, formatCurrencyShort, parseCurrency, generateReceiptNumber, generateInvoiceNumber }

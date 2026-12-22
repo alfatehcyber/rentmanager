@@ -1,521 +1,208 @@
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
+import {
+  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Banknote, CheckCircle, CheckCircle2, Clock, CreditCard, Edit2, Eye,
+  FileText, FileX, Plus, Trash2, UserCheck, Users
+} from 'lucide-react'
+import { supabase, unwrap } from '../lib/supabase'
 import { useSupabase } from '../hooks/useSupabase'
-import { supabase } from '../lib/supabase'
 import { useLanguage } from '../contexts/LanguageContext'
 import DataTable from '../components/DataTable'
 import Modal from '../components/Modal'
-import toast from 'react-hot-toast'
+import Spinner from '../components/Spinner'
+import StatCard from '../components/StatCard'
+import StatusBadge from '../components/StatusBadge'
+import { Button, DeleteDialog, DetailList, Field, Form, IconButton, Input, PageHeader, Tabs, Textarea } from '../components/ui'
 import { formatCurrency } from '../lib/currency'
-import {
-  Plus, Edit2, Trash2, User, AlertTriangle, FileText,
-  Home, CreditCard, RefreshCw, CalendarDays, Banknote,
-  ArrowDownCircle, ArrowUpCircle, CheckCircle2, Circle,
-  Clock, DollarSign, TrendingUp, TrendingDown
-} from 'lucide-react'
+import { formatDate, formatDateTime, formatMonth } from '../lib/dates'
+import { errorMessage } from '../lib/errors'
+import { tx } from '../lib/i18n'
+import { PAYMENT_TYPES, byId } from '../lib/labels'
+import { isDue, receivedOf, sumBy, totalDue, totalReceived } from '../lib/payments'
 
-const emptyForm = {
-  full_name: '', phone: '', email: '', nationality: '',
-  id_number: '', emergency_contact: '', notes: ''
+const FIELDS = ['full_name', 'phone', 'email', 'nationality', 'id_number', 'emergency_contact', 'notes']
+
+function TenantForm({ tenant, insert, update, onClose }) {
+  const { t } = useLanguage()
+  const [form, setForm] = useState(Object.fromEntries(FIELDS.map(f => [f, tenant?.[f] || ''])))
+  const bind = key => ({ value: form[key], onChange: e => setForm({ ...form, [key]: e.target.value }) })
+  return (
+    <Form submitLabel={tx(tenant ? 'Save' : 'Create')} onCancel={onClose} onSubmit={async () => {
+      // Empty optional fields are saved as null: two blank emails are not duplicates.
+      const row = Object.fromEntries(FIELDS.map(f => [f, form[f].trim() || null]))
+      await (tenant ? update(tenant.id, row) : insert(row))
+      toast.success(tx(tenant ? 'Tenant updated' : 'Tenant added'))
+      onClose()
+    }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label={t('tenants.fullName')} required><Input {...bind('full_name')} required pattern=".*\S.*" /></Field>
+        <Field label={t('tenants.phone')} required><Input type="tel" {...bind('phone')} required pattern=".*\S.*" /></Field>
+        <Field label={t('tenants.email')}><Input type="email" {...bind('email')} /></Field>
+        <Field label={t('tenants.nationality')}><Input {...bind('nationality')} /></Field>
+        <Field label={t('tenants.idPassport')}><Input {...bind('id_number')} /></Field>
+        <Field label={t('tenants.emergencyContact')}><Input {...bind('emergency_contact')} /></Field>
+      </div>
+      <Field label={t('tenants.notes')}><Textarea {...bind('notes')} /></Field>
+    </Form>
+  )
 }
 
-const ACTIVITY_ICONS = {
-  move_in: Home,
-  contract_signed: FileText,
-  deposit_paid: Banknote,
-  deposit_refund: ArrowDownCircle,
-  payment_received: CreditCard,
-  contract_renewed: RefreshCw,
-  move_out: ArrowUpCircle,
-}
-const ACTIVITY_COLORS = {
-  move_in: 'bg-green-100 text-green-600 border-green-200',
-  contract_signed: 'bg-blue-100 text-blue-600 border-blue-200',
-  deposit_paid: 'bg-yellow-100 text-yellow-600 border-yellow-200',
-  deposit_refund: 'bg-orange-100 text-orange-600 border-orange-200',
-  payment_received: 'bg-emerald-100 text-emerald-600 border-emerald-200',
-  contract_renewed: 'bg-purple-100 text-purple-600 border-purple-200',
-  move_out: 'bg-red-100 text-red-600 border-red-200',
+const ACTIVITIES = {
+  contract_signed: ['Contract signed', FileText, 'bg-blue-100 text-blue-600'],
+  contract_terminated: ['Contract terminated', FileX, 'bg-red-100 text-red-600'],
+  contract_expired: ['Contract expired', Clock, 'bg-gray-100 text-gray-600'],
+  payment_made: ['Payment received', CreditCard, 'bg-green-100 text-green-600'],
+  deposit_paid: ['Deposit paid', Banknote, 'bg-yellow-100 text-yellow-600'],
+  deposit_refunded: ['Deposit refunded', ArrowDownCircle, 'bg-orange-100 text-orange-600'],
+  deposit_forfeited: ['Deposit kept', ArrowUpCircle, 'bg-red-100 text-red-600']
 }
 
-function ActivityTimelineItem({ activity, isLast }) {
-  const Icon = ACTIVITY_ICONS[activity.activity_type] || Clock
-  const colorClass = ACTIVITY_COLORS[activity.activity_type] || 'bg-gray-100 text-gray-600 border-gray-200'
-  const date = new Date(activity.created_at).toLocaleDateString('en-MY', { year: 'numeric', month: 'short', day: 'numeric' })
+function TenantDetails({ tenant, contracts, rooms }) {
+  const { t } = useLanguage()
+  const [tab, setTab] = useState('details')
+  const [data, setData] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    const of = table => supabase.from(table).select('*').eq('tenant_id', tenant.id)
+    Promise.all([
+      of('tenant_activities').order('created_at', { ascending: false }).then(unwrap),
+      of('payments').is('deleted_at', null).order('payment_month', { ascending: false }).then(unwrap),
+      of('deposits').then(unwrap)
+    ]).then(
+      ([activities, payments, deposits]) => { if (active) setData({ activities, payments, deposits }) },
+      err => toast.error(errorMessage(err))
+    )
+    return () => { active = false }
+  }, [tenant.id])
 
   return (
-    <div className="flex gap-3">
-      <div className="flex flex-col items-center">
-        <div className={`w-9 h-9 rounded-full border flex items-center justify-center shrink-0 ${colorClass}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-        {!isLast && <div className="w-0.5 flex-1 bg-gray-200 my-1" />}
-      </div>
-      <div className={`pb-5 flex-1 ${isLast ? 'pb-0' : ''}`}>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-sm font-medium text-gray-800">{activity.title}</p>
-            {activity.description && <p className="text-xs text-gray-500 mt-0.5">{activity.description}</p>}
+    <div className="space-y-5">
+      <Tabs value={tab} onChange={setTab} tabs={[
+        ['details', t('common.details')], ['timeline', t('tenants.timeline')], ['financials', t('tenants.financials')]
+      ]} />
+      {tab === 'details' ? (
+        <DetailList items={[
+          [t('tenants.phone'), <span key="phone" dir="ltr">{tenant.phone}</span>], [t('tenants.email'), tenant.email],
+          [t('tenants.nationality'), tenant.nationality], [t('tenants.idPassport'), tenant.id_number],
+          [t('tenants.emergencyContact'), tenant.emergency_contact], [t('tenants.notes'), tenant.notes],
+          [t('tenants.registered'), formatDate(tenant.created_at)]
+        ]} />
+      ) : !data ? <Spinner /> : tab === 'timeline' ? (
+        data.activities.length === 0 ? <p className="text-center text-gray-500 text-sm py-8">{tx('No activity yet')}</p> : (
+          <ol className="space-y-4">
+            {data.activities.map(a => {
+              const [label, Icon, color] = ACTIVITIES[a.activity_type] || [a.title, Clock, 'bg-gray-100 text-gray-600']
+              return (
+                <li key={a.id} className="flex gap-3">
+                  <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${color}`}><Icon className="h-4 w-4" /></span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-800">{tx(label)}</p>
+                    {a.description && <p className="text-xs text-gray-500">{a.description.replace(/^Room /, `${tx('Room')} `)}</p>}
+                    <p className="text-xs text-gray-500">{formatDateTime(a.created_at)}</p>
+                  </div>
+                  {a.amount != null && <p className="text-sm font-semibold text-gray-700">{formatCurrency(a.amount)}</p>}
+                </li>
+              )
+            })}
+          </ol>
+        )
+      ) : (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <StatCard icon={CheckCircle} label={t('tenants.totalPaid')} value={formatCurrency(totalReceived(data.payments))} color="green" />
+            <StatCard icon={AlertTriangle} label={tx('Due now')} value={formatCurrency(totalDue(data.payments))} color="red" />
+            <StatCard icon={Banknote} label={t('tenants.depositHeld')} value={formatCurrency(sumBy(data.deposits.filter(d => d.status === 'held'), d => Number(d.amount)))} color="yellow" />
+            <StatCard icon={ArrowDownCircle} label={t('tenants.depositRefunded')} value={formatCurrency(sumBy(data.deposits, d => Number(d.refund_amount || 0)))} color="blue" />
           </div>
-          <span className="text-xs text-gray-400 whitespace-nowrap">{date}</span>
+          <div>
+            <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('nav.contracts')}</h3>
+            <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100">
+              {contracts.length === 0 && <li className="p-4 text-sm text-gray-500">{t('common.noData')}</li>}
+              {contracts.map(c => (
+                <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                  <div>
+                    <p className="font-medium text-gray-800">{tx('Room')} {rooms[c.room_id]?.room_number || '-'}</p>
+                    <p className="text-xs text-gray-500">{formatDate(c.start_date)} - {formatDate(c.end_date)}</p>
+                  </div>
+                  <StatusBadge status={c.status} />
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('nav.payments')}</h3>
+            <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100">
+              {/* Months that are neither due nor paid are only a schedule. */}
+              {data.payments.filter(p => isDue(p) || receivedOf(p) > 0).map(p => (
+                <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                  <span className="text-gray-700">{tx(PAYMENT_TYPES[p.payment_type])}, {formatMonth(p.payment_month)}</span>
+                  <span className="flex items-center gap-3"><span className="font-medium">{formatCurrency(p.amount)}</span><StatusBadge status={p.status} /></span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        {activity.amount != null && (
-          <p className="text-sm font-semibold text-gray-700 mt-1">{formatCurrency(activity.amount)}</p>
-        )}
-      </div>
+      )}
     </div>
   )
 }
 
 export default function Tenants() {
   const { t } = useLanguage()
-  const { data: tenants, loading, insert, update, remove, refresh: refreshTenants } = useSupabase('tenants')
-  const { data: contracts, refresh: refreshContracts } = useSupabase('contracts')
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(emptyForm)
-  const [saving, setSaving] = useState(false)
-  const [deleteConfirm, setDeleteConfirm] = useState(null)
-  const [viewTenant, setViewTenant] = useState(null)
-  const [viewTab, setViewTab] = useState('details')
-  const [error, setError] = useState('')
-  const [activities, setActivities] = useState([])
-  const [payments, setPayments] = useState([])
-  const [loadingActivities, setLoadingActivities] = useState(false)
+  const { data: tenants, loading, insert, update, remove } = useSupabase('tenants')
+  const { data: contracts } = useSupabase('contracts')
+  const { data: rooms } = useSupabase('rooms', { includeDeleted: true })
+  const [dialog, setDialog] = useState(null)
+  const close = () => setDialog(null)
+  const tenant = dialog?.tenant
 
-  const activeContracts = useMemo(() => contracts.filter(c => c.status === 'active'), [contracts])
-
-  function openAdd() {
-    setEditing(null); setForm(emptyForm); setError(''); setModalOpen(true)
-  }
-
-  function openEdit(row) {
-    setEditing(row)
-    setForm({
-      full_name: row.full_name, phone: row.phone, email: row.email || '',
-      nationality: row.nationality || '', id_number: row.id_number || '',
-      emergency_contact: row.emergency_contact || '', notes: row.notes || ''
-    })
-    setError(''); setModalOpen(true)
-  }
-
-  async function handleSave(e) {
-    e.preventDefault()
-    setSaving(true)
-    try {
-      if (editing) {
-        await update(editing.id, form)
-        toast.success('Tenant updated successfully')
-      } else {
-        await insert(form)
-        toast.success('Tenant added successfully')
-      }
-      setModalOpen(false)
-    } catch (err) {
-      let msg = err.message || 'An error occurred'
-      if (msg.includes('duplicate') || msg.includes('unique')) {
-        if (msg.includes('phone')) msg = 'A tenant with this phone number already exists.'
-        else if (msg.includes('email')) msg = 'A tenant with this email already exists.'
-        else msg = 'A tenant with this information already exists.'
-      }
-      setError(msg)
-      toast.error(msg)
-      setSaving(false)
-      return
-    }
-    setSaving(false)
-  }
-
-  async function handleDelete() {
-    const hasActive = activeContracts.some(c => c.tenant_id === deleteConfirm.id)
-    if (hasActive) {
-      toast.error('Cannot delete tenant with active contracts')
-      setDeleteConfirm(null)
-      return
-    }
-    try {
-      await remove(deleteConfirm.id)
-      toast.success('Tenant deleted successfully')
-      setDeleteConfirm(null)
-    } catch (err) {
-      let msg = err.message || 'Cannot delete this tenant.'
-      if (msg.includes('foreign key') || msg.includes('violates')) {
-        msg = 'Cannot delete this tenant — they have associated contracts or payments.'
-      }
-      toast.error(msg)
-      setDeleteConfirm(null)
-    }
-  }
-
-  const fetchTenantData = useCallback(async (tenantId) => {
-    setLoadingActivities(true)
-    try {
-      const [activitiesRes, paymentsRes] = await Promise.all([
-        supabase.from('tenant_activities')
-          .select('*')
-          .eq('tenant_id', tenantId)
-          .order('created_at', { ascending: false }),
-        supabase.from('payments')
-          .select('*')
-          .eq('tenant_id', tenantId)
-          .order('created_at', { ascending: false })
-      ])
-      if (!activitiesRes.error) setActivities(activitiesRes.data || [])
-      if (!paymentsRes.error) setPayments(paymentsRes.data || [])
-    } catch {
-      setActivities([])
-      setPayments([])
-    }
-    setLoadingActivities(false)
-  }, [])
-
-  useEffect(() => {
-    if (viewTenant) {
-      setViewTab('details')
-      fetchTenantData(viewTenant.id)
-    } else {
-      setActivities([])
-      setPayments([])
-    }
-  }, [viewTenant, fetchTenantData])
-
-  const tenantContracts = useMemo(() => {
-    if (!viewTenant) return []
-    return contracts.filter(c => c.tenant_id === viewTenant.id)
-  }, [contracts, viewTenant])
-
-  const tenantActiveContracts = useMemo(() => {
-    return tenantContracts.filter(c => c.status === 'active')
-  }, [tenantContracts])
-
-  const financialSummary = useMemo(() => {
-    const tenantPayments = payments.filter(p => p.tenant_id === viewTenant?.id)
-    const totalPaid = tenantPayments
-      .filter(p => p.status === 'paid' || p.status === 'completed')
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
-    const totalOutstanding = tenantPayments
-      .filter(p => p.status === 'pending' || p.status === 'overdue')
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
-    const totalDeposits = tenantPayments
-      .filter(p => p.payment_type === 'deposit' && (p.status === 'paid' || p.status === 'completed'))
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
-    const depositRefunded = tenantPayments
-      .filter(p => p.payment_type === 'deposit_refund' && (p.status === 'paid' || p.status === 'completed'))
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
-    return { totalPaid, totalOutstanding, totalDeposits, depositRefunded }
-  }, [payments, viewTenant])
-
-  function canDeleteTenant(tenantId) {
-    return !activeContracts.some(c => c.tenant_id === tenantId)
-  }
+  const roomOf = useMemo(() => byId(rooms), [rooms])
+  const activeRoom = useMemo(() => Object.fromEntries(contracts.filter(c => c.status === 'active')
+    .map(c => [c.tenant_id, roomOf[c.room_id]?.room_number || '-'])), [contracts, roomOf])
+  const renting = tenants.filter(p => activeRoom[p.id]).length
 
   const columns = [
+    { key: 'full_name', label: t('tenants.fullName'), searchValue: r => r.full_name, render: v => <span className="font-medium">{v}</span> },
+    { key: 'phone', label: t('tenants.phone'), searchValue: r => r.phone, render: v => <span dir="ltr">{v}</span> },
+    { key: 'email', label: t('tenants.email'), searchValue: r => r.email, render: v => v || '-' },
+    { key: 'nationality', label: t('tenants.nationality'), searchValue: r => r.nationality, render: v => v || '-' },
     {
-      key: 'full_name', label: t('tenants.fullName'),
-      render: (v) => <span className="font-medium text-gray-800">{v}</span>
-    },
-    { key: 'phone', label: t('tenants.phone') },
-    { key: 'email', label: t('tenants.email'), render: (v) => v || '-' },
-    { key: 'nationality', label: t('tenants.nationality'), render: (v) => v || '-' },
-    {
-      key: 'active_count', label: 'Active',
-      render: (_, row) => {
-        const count = activeContracts.filter(c => c.tenant_id === row.id).length
-        return count > 0 ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-            <CheckCircle2 className="h-3 w-3" /> {count}
-          </span>
-        ) : <span className="text-gray-400 text-xs">0</span>
-      }
+      id: 'room', key: 'id', label: tx('Current room'), searchValue: r => activeRoom[r.id],
+      render: v => (activeRoom[v] ? <span className="inline-flex items-center gap-1 text-green-700 font-medium"><CheckCircle2 className="h-3.5 w-3.5" />{activeRoom[v]}</span> : '-')
     },
     {
-      key: 'actions', label: t('buildings.actions'),
-      render: (_, row) => (
-        <div className="flex gap-2">
-          <button onClick={(e) => { e.stopPropagation(); setViewTenant(row) }} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600" title="View"><User className="h-4 w-4" /></button>
-          <button onClick={(e) => { e.stopPropagation(); openEdit(row) }} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600" title="Edit"><Edit2 className="h-4 w-4" /></button>
-          <button onClick={(e) => { e.stopPropagation(); setDeleteConfirm(row) }} className="p-1.5 hover:bg-red-50 rounded-lg text-red-600" title="Delete"><Trash2 className="h-4 w-4" /></button>
+      key: 'actions', label: t('common.actions'),
+      render: (_, r) => (
+        <div className="flex gap-0.5">
+          <IconButton icon={Eye} label={tx('View details')} onClick={() => setDialog({ type: 'view', tenant: r })} />
+          <IconButton icon={Edit2} color="blue" label={tx('Edit')} onClick={() => setDialog({ type: 'form', tenant: r })} />
+          <IconButton icon={Trash2} color="red" disabled={Boolean(activeRoom[r.id])}
+            label={activeRoom[r.id] ? tx('End their contract first') : tx('Delete')} onClick={() => setDialog({ type: 'delete', tenant: r })} />
         </div>
       )
     }
   ]
 
-  const inputClass = "w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-  const tabClass = (active) => `px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-    active ? 'bg-blue-100 text-blue-700' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
-  }`
-
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-800">{t('tenants.title')}</h1>
-          <p className="text-gray-500 text-xs sm:text-sm">{t('tenants.subtitle')}</p>
-        </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 text-sm font-medium">
-          <Plus className="h-4 w-4" /> <span className="whitespace-nowrap">{t('tenants.addTenant')}</span>
-        </button>
+      <PageHeader title={t('tenants.title')} subtitle={t('tenants.subtitle')}>
+        <Button icon={Plus} onClick={() => setDialog({ type: 'form' })}>{t('tenants.addTenant')}</Button>
+      </PageHeader>
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard icon={Users} label={t('dashboard.totalTenants')} value={tenants.length} color="blue" />
+        <StatCard icon={UserCheck} label={tx('Renting now')} value={renting} color="green" />
       </div>
+      {loading ? <Spinner /> : <DataTable columns={columns} data={tenants} onRowClick={r => setDialog({ type: 'view', tenant: r })} searchPlaceholder={t('tenants.searchPlaceholder')} />}
 
-      {error && (
-        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" /></div>
-      ) : (
-        <DataTable columns={columns} data={tenants} searchPlaceholder={t('tenants.searchPlaceholder')} />
-      )}
-
-      {/* Add / Edit Modal */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? t('tenants.editTenant') : t('tenants.addTenant')} size="lg">
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-        <form onSubmit={handleSave} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('tenants.fullName')} *</label>
-              <input type="text" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={inputClass} required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('tenants.phone')} *</label>
-              <input type="text" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputClass} required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('tenants.email')}</label>
-              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputClass} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('tenants.nationality')}</label>
-              <input type="text" value={form.nationality} onChange={(e) => setForm({ ...form, nationality: e.target.value })} className={inputClass} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('tenants.idPassport')}</label>
-              <input type="text" value={form.id_number} onChange={(e) => setForm({ ...form, id_number: e.target.value })} className={inputClass} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('tenants.emergencyContact')}</label>
-              <input type="text" value={form.emergency_contact} onChange={(e) => setForm({ ...form, emergency_contact: e.target.value })} className={inputClass} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('tenants.notes')}</label>
-            <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputClass} rows={3} />
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
-            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">{t('buildings.cancel')}</button>
-            <button type="submit" disabled={saving} className="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium">
-              {saving ? t('buildings.saving') : editing ? t('buildings.update') : t('buildings.create')}
-            </button>
-          </div>
-        </form>
+      <Modal isOpen={dialog?.type === 'form'} onClose={close} title={tenant ? t('tenants.editTenant') : t('tenants.addTenant')} size="lg">
+        <TenantForm tenant={tenant} insert={insert} update={update} onClose={close} />
       </Modal>
-
-      {/* View Tenant Detail Modal */}
-      <Modal isOpen={!!viewTenant} onClose={() => setViewTenant(null)} title={viewTenant?.full_name || t('tenants.viewDetails')} size="xl">
-        {viewTenant && (
-          <div className="space-y-5">
-            {/* Tabs */}
-            <div className="flex gap-2 border-b border-gray-200 pb-2">
-              <button onClick={() => setViewTab('details')} className={tabClass(viewTab === 'details')}>Details</button>
-              <button onClick={() => setViewTab('timeline')} className={tabClass(viewTab === 'timeline')}>Timeline</button>
-              <button onClick={() => setViewTab('financials')} className={tabClass(viewTab === 'financials')}>Financials</button>
-            </div>
-
-            {/* Details Tab */}
-            {viewTab === 'details' && (
-              <div className="space-y-4">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                    <User className="h-6 w-6 text-blue-600" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-800">{viewTenant.full_name}</p>
-                    <p className="text-sm text-gray-500">{viewTenant.phone}</p>
-                  </div>
-                  {tenantActiveContracts.length > 0 && (
-                    <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-                      <CheckCircle2 className="h-3 w-3" /> {tenantActiveContracts.length} Active Contract{tenantActiveContracts.length > 1 ? 's' : ''}
-                    </span>
-                  )}
-                </div>
-                {[
-                  { label: t('tenants.email'), value: viewTenant.email || '-' },
-                  { label: t('tenants.nationality'), value: viewTenant.nationality || '-' },
-                  { label: t('tenants.idPassport'), value: viewTenant.id_number || '-' },
-                  { label: t('tenants.emergencyContact'), value: viewTenant.emergency_contact || '-' },
-                  { label: t('tenants.notes'), value: viewTenant.notes || '-' },
-                  { label: t('tenants.registered'), value: new Date(viewTenant.created_at).toLocaleDateString('en-MY') }
-                ].map((item) => (
-                  <div key={item.label} className="flex justify-between py-2 border-b border-gray-100">
-                    <span className="text-sm text-gray-500">{item.label}</span>
-                    <span className="text-sm font-medium text-gray-800 text-right max-w-[60%]">{item.value}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Timeline Tab */}
-            {viewTab === 'timeline' && (
-              <div>
-                {loadingActivities ? (
-                  <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600" /></div>
-                ) : activities.length === 0 ? (
-                  <div className="text-center py-8">
-                    <Clock className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                    <p className="text-gray-500 text-sm">No activities recorded yet.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-0 pl-1">
-                    {activities.map((activity, idx) => (
-                      <ActivityTimelineItem
-                        key={activity.id}
-                        activity={activity}
-                        isLast={idx === activities.length - 1}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Financials Tab */}
-            {viewTab === 'financials' && (
-              <div className="space-y-5">
-                {/* Summary Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
-                    <TrendingUp className="h-5 w-5 text-emerald-600 mx-auto mb-1" />
-                    <p className="text-xs text-emerald-600 font-medium">Total Paid</p>
-                    <p className="text-sm font-bold text-emerald-800">{formatCurrency(financialSummary.totalPaid)}</p>
-                  </div>
-                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-center">
-                    <TrendingDown className="h-5 w-5 text-red-600 mx-auto mb-1" />
-                    <p className="text-xs text-red-600 font-medium">Outstanding</p>
-                    <p className="text-sm font-bold text-red-800">{formatCurrency(financialSummary.totalOutstanding)}</p>
-                  </div>
-                  <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-3 text-center">
-                    <Banknote className="h-5 w-5 text-yellow-600 mx-auto mb-1" />
-                    <p className="text-xs text-yellow-600 font-medium">Deposit</p>
-                    <p className="text-sm font-bold text-yellow-800">{formatCurrency(financialSummary.totalDeposits)}</p>
-                  </div>
-                  <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-center">
-                    <ArrowDownCircle className="h-5 w-5 text-blue-600 mx-auto mb-1" />
-                    <p className="text-xs text-blue-600 font-medium">Refunded</p>
-                    <p className="text-sm font-bold text-blue-800">{formatCurrency(financialSummary.depositRefunded)}</p>
-                  </div>
-                </div>
-
-                {/* Contracts List */}
-                {tenantContracts.length > 0 && (
-                  <div>
-                    <h4 className="text-sm font-semibold text-gray-700 mb-2">Contracts</h4>
-                    <div className="space-y-2">
-                      {tenantContracts.map(contract => (
-                        <div key={contract.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
-                          <div>
-                            <p className="text-sm font-medium text-gray-800">
-                              {contract.room_number || contract.room_id || 'N/A'}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              {contract.start_date} - {contract.end_date || 'Ongoing'}
-                            </p>
-                          </div>
-                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                            contract.status === 'active' ? 'bg-green-100 text-green-700' :
-                            contract.status === 'expired' ? 'bg-gray-100 text-gray-600' :
-                            'bg-red-100 text-red-700'
-                          }`}>
-                            {contract.status}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Recent Payments */}
-                {payments.filter(p => p.tenant_id === viewTenant.id).length > 0 && (
-                  <div>
-                    <h4 className="text-sm font-semibold text-gray-700 mb-2">Recent Payments</h4>
-                    <div className="space-y-2">
-                      {payments.filter(p => p.tenant_id === viewTenant.id).slice(0, 10).map(payment => (
-                        <div key={payment.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
-                          <div className="flex items-center gap-2">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                              payment.status === 'paid' || payment.status === 'completed' ? 'bg-green-100 text-green-600' :
-                              payment.status === 'pending' ? 'bg-yellow-100 text-yellow-600' :
-                              'bg-red-100 text-red-600'
-                            }`}>
-                              <DollarSign className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-medium text-gray-800">{payment.payment_type || 'Payment'}</p>
-                              <p className="text-xs text-gray-500">{new Date(payment.created_at).toLocaleDateString('en-MY')}</p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-sm font-semibold text-gray-800">{formatCurrency(payment.amount)}</p>
-                            <p className={`text-xs ${
-                              payment.status === 'paid' || payment.status === 'completed' ? 'text-green-600' :
-                              payment.status === 'pending' ? 'text-yellow-600' : 'text-red-600'
-                            }`}>{payment.status}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {payments.filter(p => p.tenant_id === viewTenant.id).length === 0 && tenantContracts.length === 0 && (
-                  <div className="text-center py-8">
-                    <DollarSign className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                    <p className="text-gray-500 text-sm">No financial records found.</p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+      <Modal isOpen={dialog?.type === 'view'} onClose={close} title={tenant?.full_name} size="xl">
+        {tenant && <TenantDetails tenant={tenant} contracts={contracts.filter(c => c.tenant_id === tenant.id)} rooms={roomOf} />}
       </Modal>
-
-      {/* Delete Confirmation Modal */}
-      <Modal isOpen={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} title={t('tenants.deleteTenant')} size="sm">
-        {(() => {
-          const hasActive = !canDeleteTenant(deleteConfirm?.id)
-          if (hasActive) {
-            return (
-              <div>
-                <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg mb-4">
-                  <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0" />
-                  <div>
-                    <p className="text-sm font-medium text-yellow-700">Cannot delete this tenant</p>
-                    <p className="text-xs text-yellow-600 mt-1">They have active contract(s). Terminate them first.</p>
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <button onClick={() => setDeleteConfirm(null)} className="px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">{t('buildings.cancel')}</button>
-                </div>
-              </div>
-            )
-          }
-          return (
-            <div>
-              <p className="text-gray-600 mb-6">{t('tenants.deleteConfirm')} <strong>{deleteConfirm?.full_name}</strong>?</p>
-              <div className="flex justify-end gap-3">
-                <button onClick={() => setDeleteConfirm(null)} className="px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">{t('buildings.cancel')}</button>
-                <button onClick={handleDelete} className="px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium">{t('buildings.delete')}</button>
-              </div>
-            </div>
-          )
-        })()}
-      </Modal>
+      <DeleteDialog item={dialog?.type === 'delete' && tenant} title={t('tenants.deleteTenant')} onClose={close} onDelete={p => remove(p.id)}
+        message={tx('Delete {name}? Old contracts and payments are kept in the records.', { name: tenant?.full_name })} />
     </div>
   )
 }
