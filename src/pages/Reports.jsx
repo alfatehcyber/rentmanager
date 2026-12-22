@@ -62,7 +62,8 @@ function buildReport(tab, data, { month, building, apartment }) {
       return {
         period: formatMonth(`${month}-01`), rows,
         stats: [[tx('Expected'), formatCurrency(total(rows, 'amount'))], [tx('Received'), formatCurrency(totalReceived(rows))],
-          [tx('Not received yet'), formatCurrency(sumBy(rows, balanceOf))]],
+          [tx('Not received yet'), formatCurrency(sumBy(rows, balanceOf))],
+          [tx('Cash received during the month'), formatCurrency(totalReceived(payments.filter(p => p.payment_date?.slice(0, 7) === month)))]],
         columns: [text(tx('Tenant'), tenant), text(tx('Room'), room), text(tx('Type'), r => tx(PAYMENT_TYPES[r.payment_type])),
           money(tx('Amount due'), r => r.amount), money(tx('Received'), receivedOf), money(tx('Balance'), balanceOf),
           date(tx('Payment date'), r => r.payment_date), status(r => r.status)]

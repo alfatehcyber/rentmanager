@@ -3,6 +3,9 @@ import { useState, useMemo } from 'react'
 import { useLanguage } from '../contexts/LanguageContext'
 import { tx } from '../lib/i18n'
 
+// Keeps "12 Jalan Pulai" and "1 / 3" in their own order inside a right-to-left page.
+const isolate = content => (typeof content === 'string' ? <bdi>{content}</bdi> : content)
+
 export default function DataTable({ columns, data, searchPlaceholder, onRowClick }) {
   const [search, setSearch] = useState('')
   const [requestedPage, setPage] = useState(1)
@@ -71,7 +74,7 @@ export default function DataTable({ columns, data, searchPlaceholder, onRowClick
                 >
                   {columns.map((col) => (
                     <td key={col.id || col.key} className="px-4 sm:px-6 py-3 sm:py-4 text-sm text-gray-700 whitespace-nowrap">
-                      {col.render ? col.render(row[col.key], row) : row[col.key]}
+                      {isolate(col.render ? col.render(row[col.key], row) : row[col.key])}
                     </td>
                   ))}
                 </tr>

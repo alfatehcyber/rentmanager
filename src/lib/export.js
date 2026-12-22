@@ -66,12 +66,26 @@ function loadArabicFont() {
 }
 
 async function createDocument(orientation) {
-  const [{ jsPDF }, { autoTable }, font] = await Promise.all([import('jspdf'), import('jspdf-autotable'), loadArabicFont()])
+  const [{ jsPDF }, { autoTable }, { default: bidiFactory }, font] = await Promise.all([
+    import('jspdf'), import('jspdf-autotable'), import('bidi-js'), loadArabicFont()
+  ])
   const doc = new jsPDF({ orientation })
   // The built-in PDF fonts have no Arabic letters, so names printed as garbage.
   doc.addFileToVFS('Amiri.ttf', font)
   doc.addFont('Amiri.ttf', 'Amiri', 'normal')
   doc.setFont('Amiri')
+  // jsPDF joins the Arabic letters correctly but then misplaces numbers inside Arabic lines
+  // ("28 2027 سبتمبر"). This runs after the joining, puts each line in display order and
+  // tells jsPDF to leave the order alone.
+  const bidi = bidiFactory()
+  const direction = getLanguage() === 'ar' ? 'rtl' : 'ltr'
+  const reorder = line => (Array.isArray(line)
+    ? [reorder(line[0]), ...line.slice(1)]
+    : bidi.getReorderedString(line, bidi.getEmbeddingLevels(line, direction)))
+  doc.internal.events.subscribe('preProcessText', payload => {
+    payload.text = Array.isArray(payload.text) ? payload.text.map(reorder) : reorder(payload.text)
+    Object.assign(payload.options, { isInputVisual: true, isOutputVisual: true })
+  })
   return { doc, autoTable }
 }
 
@@ -82,9 +96,9 @@ export async function exportPDF({ title, subtitle, columns, rows, filename }) {
   const align = rtl ? 'right' : 'left'
   const order = list => (rtl ? [...list].reverse() : list)
   doc.setFontSize(18)
-  doc.text(title, x, 20, { align })
+  doc.text(clean(title), x, 20, { align })
   doc.setFontSize(10)
-  doc.text(subtitle, x, 28, { align })
+  doc.text(clean(subtitle), x, 28, { align })
   autoTable(doc, {
     startY: 34,
     head: [order(columns.map(c => c.label))],

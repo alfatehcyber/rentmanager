@@ -9,10 +9,10 @@ A complete, modern web-based Property and Room Rental Management System built fo
 ## Features
 
 - **Multi-Property Management** — Buildings, apartments, and rooms with full CRUD operations
-- **Tenant Management** — Tenant profiles, documents, and activity timelines
+- **Tenant Management** — Tenant profiles, balances, and activity timelines
 - **Smart Contracts** — Create, track, terminate rental contracts with automated payment schedules
 - **Payment Tracking** — Record payments, track pending/overdue/paid statuses with receipt generation
-- **Utility Billing** — Electricity, water, gas, internet, parking, and custom utilities with 3 distribution methods (equal, percentage, area-based)
+- **Utility Billing** — Electricity, water, gas, internet, parking, and custom utilities with 3 ways to split a bill (equal, percentage, custom amounts)
 - **Deposit Management** — Track security deposits held/refunded per tenant
 - **Invoice Generation** — Professional invoices with PDF export
 - **Financial Dashboard** — 16 stat cards, monthly income charts, building occupancy, payment distribution
@@ -21,7 +21,7 @@ A complete, modern web-based Property and Room Rental Management System built fo
 - **Arabic/English i18n** — Full bilingual support with RTL layout
 - **Dark Mode** — Light and dark theme support
 - **Audit Logs** — Track all system changes
-- **Notifications** — Real-time notification system
+- **Notifications** — Overdue rent, new and terminated contracts
 - **Responsive Design** — Works on desktop, tablet, and mobile
 - **Role-Based Access Control** — Super Admin, Landlord, Manager, Staff, User roles
 - **Multi-Tenant SaaS Architecture** — Data isolation between landlords, Super Admin visibility across all accounts
@@ -30,14 +30,14 @@ A complete, modern web-based Property and Room Rental Management System built fo
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | React 18, Vite, Tailwind CSS v4 |
-| Backend | Supabase (PostgreSQL, Auth, Storage, Realtime) |
+| Frontend | React 19, Vite 8, Tailwind CSS v4 |
+| Backend | Supabase (PostgreSQL, Auth, Row Level Security) |
 | Deployment | Vercel (Free Tier) |
-| Libraries | Recharts, Lucide Icons, React Hot Toast, jsPDF, xlsx, file-saver |
+| Libraries | Recharts, Lucide Icons, React Hot Toast, jsPDF, write-excel-file |
 
 ## Database Schema
 
-12 tables with full RLS support:
+14 tables, all protected by Row Level Security:
 - `users` — User accounts and roles
 - `buildings` — Property buildings
 - `apartments` — Apartments within buildings
@@ -56,7 +56,7 @@ A complete, modern web-based Property and Room Rental Management System built fo
 ## Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 22.12+
 - A [Supabase](https://supabase.com) account (free tier)
 - A [Vercel](https://vercel.com) account (free tier)
 
@@ -70,7 +70,7 @@ npm install
 
 ### Environment Setup
 
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` and fill it in. Use the anon key only, never the `service_role` key:
 
 ```env
 VITE_SUPABASE_URL=your_supabase_project_url
@@ -79,19 +79,41 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 
 ### Database Setup
 
-1. Create a new Supabase project
-2. Run the SQL migrations in order from `supabase/` folder:
-   - `schema.sql` — Core tables
-   - `business_logic.sql` — Views and triggers
-   - `integration_migration.sql` — Audit logs and expanded statuses
-   - `pro_upgrade.sql` — Billing, deposits, invoices
-   - `disable_rls.sql` — Row Level Security configuration
+**New project.** Run these files from `supabase/` in the Supabase SQL Editor, in this order:
+
+1. `schema.sql`
+2. `business_logic.sql`
+3. `integration_migration.sql`
+4. `pro_upgrade.sql`
+5. `multi_tenant_migration.sql`
+6. `v2_upgrade.sql`
+
+**Upgrading a project that already has data.** Back up the database, then run only `v2_upgrade.sql`, and do it **before** deploying version 2 of the app. The app calls functions that this file creates. It is safe to run more than once.
+
+**Super admin.** Sign up in the app, then run this once with your own email:
+
+```sql
+UPDATE users SET role = 'super_admin' WHERE email = 'you@example.com';
+```
+
+> Never disable Row Level Security. The anon key is public, so RLS is the only thing that keeps one landlord's data away from another.
 
 ### Development
 
 ```bash
 npm run dev
 ```
+
+### Checks
+
+```bash
+npm run lint
+npm test
+npm run build
+bash supabase/tests/run.sh   # needs PostgreSQL; set PGHOST, PGPORT and PGUSER
+```
+
+The same checks run on every pull request (`.github/workflows/ci.yml`).
 
 ### Deployment
 
@@ -102,48 +124,15 @@ npx vercel --prod
 ## Project Structure
 
 ```
-rental-management/
-├── public/
-├── src/
-│   ├── components/     # Reusable UI components
-│   │   ├── Layout.jsx
-│   │   ├── Header.jsx
-│   │   ├── Sidebar.jsx
-│   │   ├── DataTable.jsx
-│   │   ├── Modal.jsx
-│   │   ├── StatCard.jsx
-│   │   ├── NotificationsPanel.jsx
-│   │   └── ProtectedRoute.jsx
-│   ├── contexts/       # React Context providers
-│   │   ├── AuthContext.jsx
-│   │   └── LanguageContext.jsx
-│   ├── hooks/
-│   │   └── useSupabase.js    # Generic CRUD hook
-│   ├── lib/
-│   │   ├── supabase.js       # Supabase client
-│   │   ├── currency.js       # RM currency formatting
-│   │   └── workflow.js       # Business logic workflows
-│   ├── pages/          # Application pages
-│   │   ├── Dashboard.jsx
-│   │   ├── Buildings.jsx
-│   │   ├── Apartments.jsx
-│   │   ├── Rooms.jsx
-│   │   ├── Tenants.jsx
-│   │   ├── Contracts.jsx
-│   │   ├── Payments.jsx
-│   │   ├── Utilities.jsx
-│   │   ├── Reports.jsx
-│   │   ├── Search.jsx
-│   │   ├── Settings.jsx
-│   │   ├── Login.jsx
-│   │   └── AdminDashboard.jsx
-│   ├── translations/   # i18n files
-│   │   ├── en.json
-│   │   └── ar.json
-│   ├── App.jsx
-│   └── main.jsx
-├── supabase/           # SQL migrations
-└── vercel.json
+src/
+├── components/     Shared UI (forms, tables, modals, printing)
+├── contexts/       Sign-in and language
+├── hooks/          Data loading
+├── lib/            Money, dates, exports, business actions, with tests
+├── pages/          One file per screen
+└── translations/   en.json, ar.json and phrases.ar.json
+supabase/           SQL migrations, with tests in supabase/tests/
+docs/               Deployment guide and user manual
 ```
 
 ## Author

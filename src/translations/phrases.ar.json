@@ -328,5 +328,6 @@
   "{count} months": "{count} شهر",
   "{count} rooms already added": "عدد الغرف المضافة: {count}",
   "{days} days left": "الأيام المتبقية: {days}",
-  "{occupied} occupied, {available} available": "المؤجرة {occupied}، المتاحة {available}"
+  "{occupied} occupied, {available} available": "المؤجرة {occupied}، المتاحة {available}",
+  "Cash received during the month": "المقبوض خلال الشهر"
 }

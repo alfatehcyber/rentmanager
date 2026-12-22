@@ -26,7 +26,7 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
 const toastOptions = {
-  duration: 4000,
+  duration: 3000,
   style: { borderRadius: '10px', background: '#1e293b', color: '#fff', fontSize: '14px' },
   success: { iconTheme: { primary: '#22c55e', secondary: '#fff' } },
   error: { iconTheme: { primary: '#ef4444', secondary: '#fff' } }
@@ -47,7 +47,7 @@ export default function App() {
       <LanguageProvider>
         <AuthProvider>
           <BrowserRouter>
-            <Toaster position="top-center" toastOptions={toastOptions} />
+            <Toaster position="bottom-center" toastOptions={toastOptions} />
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/reset-password" element={<Suspense fallback={null}><ResetPassword /></Suspense>} />

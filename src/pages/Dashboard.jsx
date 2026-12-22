@@ -28,7 +28,7 @@ async function loadDashboard(userId) {
     live('apartments', 'id, building_id'),
     live('rooms', 'id, status, apartment_id'),
     live('tenants', 'id'),
-    live('payments', 'id, amount, amount_paid, payment_month, status, payment_type'),
+    live('payments', 'id, amount, amount_paid, payment_month, payment_date, status, payment_type'),
     live('utility_bills', 'id, total_amount, is_paid'),
     live('contracts', 'id, end_date, status'),
     supabase.from('notifications').select('id, title, message, type, created_at')
@@ -40,6 +40,8 @@ async function loadDashboard(userId) {
 function summarize({ buildings, apartments, rooms, tenants, payments, bills, contracts }) {
   const month = currentMonth()
   const inMonth = (p, m) => p.payment_month.slice(0, 7) === m
+  // By the day the money came in, like the Payments page, not by the month it was owed for.
+  const receivedIn = m => totalReceived(payments.filter(p => p.payment_date?.slice(0, 7) === m))
   const occupied = rooms.filter(r => r.status === 'occupied').length
   const active = contracts.filter(c => c.status === 'active')
   const due = payments.filter(p => isDue(p))
@@ -51,7 +53,7 @@ function summarize({ buildings, apartments, rooms, tenants, payments, bills, con
     occupancyRate: rooms.length ? Math.round((occupied / rooms.length) * 100) : 0,
     activeContracts: active.length,
     expiringContracts: active.filter(c => { const d = daysUntil(c.end_date); return d >= 0 && d <= 30 }).length,
-    monthlyIncome: totalReceived(payments.filter(p => inMonth(p, month))),
+    monthlyIncome: receivedIn(month),
     expectedThisMonth: sumBy(payments.filter(p => inMonth(p, month) && !['cancelled', 'refunded'].includes(p.status)), p => Number(p.amount)),
     collected: totalReceived(payments),
     outstanding: totalDue(payments),
@@ -60,7 +62,7 @@ function summarize({ buildings, apartments, rooms, tenants, payments, bills, con
     unpaidUtilities: sumBy(bills.filter(b => !b.is_paid), b => Number(b.total_amount)),
     income: [-5, -4, -3, -2, -1, 0].map(offset => {
       const m = shiftMonth(month, offset)
-      return { month: m, income: totalReceived(payments.filter(p => inMonth(p, m))) }
+      return { month: m, income: receivedIn(m) }
     }),
     paidCount: payments.filter(p => p.status === 'paid').length,
     occupancy: buildings.map(b => {

@@ -14,7 +14,7 @@ export default function StatCard({ icon: Icon, label, value, color = 'blue' }) {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs text-gray-500 mb-0.5">{label}</p>
-          <p className="text-base sm:text-xl font-bold text-gray-800 break-words">{value}</p>
+          <p className="text-base sm:text-xl font-bold text-gray-800 break-words"><bdi>{value}</bdi></p>
         </div>
         <div className={`p-2 sm:p-2.5 rounded-xl ${colors[color]} shrink-0`}>
           <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
