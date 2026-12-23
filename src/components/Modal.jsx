@@ -30,7 +30,7 @@ function Dialog({ onClose, title, children, size }) {
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div
         ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className={`relative bg-white rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-h-[95dvh] sm:max-h-[90dvh] flex flex-col outline-none ${sizes[size]}`}
+        className={`relative bg-white rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-h-[calc(95dvh-var(--safe-top))] sm:max-h-[90dvh] flex flex-col outline-none ${sizes[size]}`}
       >
         <div className="flex items-center justify-between p-4 sm:p-6 border-b border-gray-200 shrink-0">
           <h2 id={titleId} className="text-lg sm:text-xl font-semibold text-gray-800">{title}</h2>
@@ -38,7 +38,7 @@ function Dialog({ onClose, title, children, size }) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
+        <div className="p-4 pb-[calc(1rem+var(--safe-bottom))] sm:p-6 overflow-y-auto">{children}</div>
       </div>
     </div>,
     document.body

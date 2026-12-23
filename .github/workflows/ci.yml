@@ -37,6 +37,18 @@ jobs:
       - run: npm run android
       - run: ./gradlew assembleDebug lintDebug
         working-directory: android
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ios
+      - run: xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+        working-directory: ios/App
   database:
     runs-on: ubuntu-latest
     services:

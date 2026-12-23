@@ -49,7 +49,7 @@ export default function Header({ onMenuClick }) {
   }
 
   return (
-    <header className="h-14 sm:h-16 bg-white border-b border-gray-200 flex items-center justify-between px-3 sm:px-6 sticky top-0 z-30">
+    <header className="h-14 sm:h-16 bg-white border-b border-gray-200 flex items-center justify-between px-3 sm:px-6 sticky top-(--safe-top) z-30">
       <div className="flex items-center gap-2 sm:gap-4">
         <button onClick={onMenuClick} aria-label={tx('Open menu')} className="lg:hidden p-2 hover:bg-gray-100 rounded-lg">
           <Menu className="h-5 w-5" />

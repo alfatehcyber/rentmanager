@@ -47,7 +47,7 @@ export default function App() {
       <LanguageProvider>
         <AuthProvider>
           <BrowserRouter>
-            <Toaster position="bottom-center" toastOptions={toastOptions} />
+            <Toaster position="bottom-center" containerStyle={{ bottom: 'calc(16px + var(--safe-bottom))' }} toastOptions={toastOptions} />
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/reset-password" element={<Suspense fallback={null}><ResetPassword /></Suspense>} />

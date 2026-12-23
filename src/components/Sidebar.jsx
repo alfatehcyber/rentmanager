@@ -34,7 +34,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
 
   return (
     <aside
-      className={`fixed top-0 h-full bg-slate-800 text-white transition-all duration-300 z-40 flex flex-col ${collapsed ? 'w-16' : 'w-64'}`}
+      className={`fixed top-0 h-full pt-(--safe-top) pb-(--safe-bottom) bg-slate-800 text-white transition-all duration-300 z-40 flex flex-col ${collapsed ? 'w-16' : 'w-64'}`}
       style={{ [isRTL ? 'right' : 'left']: 0 }}
     >
       <div className="flex items-center justify-between p-4 border-b border-slate-700">

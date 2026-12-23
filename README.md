@@ -129,6 +129,15 @@ npm run android
 cd android && ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
 ```
 
+### iPhone app
+
+`ios/` wraps the same `src/` code for iOS 15 or later. Building it needs a Mac with Xcode 26; the `ios` job in `.github/workflows/ci.yml` shows the commands.
+
+1. Put the same three values in `.env.ios.local`.
+2. Run `npm run ios`, then build `ios/App/App.xcodeproj` in Xcode with your Apple account selected under Signing.
+
+iOS only runs signed apps. A free Apple account signs for 7 days at a time, a paid developer account for a year.
+
 ### Deployment
 
 ```bash

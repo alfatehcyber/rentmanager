@@ -46,7 +46,7 @@ export default function Layout() {
         <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
       </div>
 
-      <div className={`transition-all duration-300 flex flex-col min-h-screen ${collapsed ? 'lg:ms-16' : 'lg:ms-64'}`}>
+      <div className={`transition-all duration-300 flex flex-col min-h-screen pb-(--safe-bottom) ${collapsed ? 'lg:ms-16' : 'lg:ms-64'}`}>
         <Header onMenuClick={() => setMobileOpen(true)} />
         <main className="p-3 sm:p-4 lg:p-5 flex-1 min-w-0">
           <ErrorBoundary key={pathname}>
