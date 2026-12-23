@@ -14,7 +14,7 @@ class MainViewController: CAPBridgeViewController {
 class PrintPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "PrintPlugin"
     let jsName = "Print"
-    let pluginMethods = [CAPPluginMethod(name: "print", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "print", returnType: CAPPluginReturnPromise)]
 
     @objc func print(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
