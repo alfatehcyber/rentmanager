@@ -34,7 +34,7 @@ const sorters = {
   all: (a, b) => b.payment_month.localeCompare(a.payment_month)
 }
 
-function ReceiveForm({ payment, who, onDone, onClose }) {
+export function ReceiveForm({ payment, who, onDone, onClose }) {
   const balance = balanceOf(payment)
   const [amount, setAmount] = useState(balance)
   const [date, setDate] = useState(todayISO())
@@ -59,6 +59,21 @@ function ReceiveForm({ payment, who, onDone, onClose }) {
         <Input type="date" value={date} onChange={e => setDate(e.target.value)} max={todayISO()} required />
       </Field>
     </Form>
+  )
+}
+
+export function Receipt({ payment, who, onClose }) {
+  return (
+    <PrintSheet title={tx('Payment receipt')} number={generateReceiptNumber(payment.id)} onClose={onClose}
+      lines={[
+        [tx('Received from'), who.tenant], [tx('Room'), who.room],
+        [tx('For'), `${tx(PAYMENT_TYPES[payment.payment_type])}, ${formatMonth(payment.payment_month)}`],
+        [tx('Payment date'), formatDate(payment.payment_date)],
+        [tx('Reference'), <span key="ref" dir="ltr">{payment.reference_number || '-'}</span>],
+        [tx('Amount due'), formatCurrency(payment.amount)],
+        balanceOf(payment) > 0 && [tx('Balance still due'), formatCurrency(balanceOf(payment))]
+      ]}
+      total={[tx('Total received'), formatCurrency(receivedOf(payment))]} footer={tx('Thank you for your payment.')} />
   )
 }
 
@@ -269,16 +284,7 @@ export default function Payments() {
         ]} />}
       </Modal>
       {dialog?.type === 'receipt' && (
-        <PrintSheet title={tx('Payment receipt')} number={generateReceiptNumber(payment.id)} onClose={close}
-          lines={[
-            [tx('Received from'), who(payment).tenant], [tx('Room'), who(payment).room],
-            [tx('For'), `${tx(PAYMENT_TYPES[payment.payment_type])}, ${formatMonth(payment.payment_month)}`],
-            [tx('Payment date'), formatDate(payment.payment_date)],
-            [tx('Reference'), <span key="ref" dir="ltr">{payment.reference_number || '-'}</span>],
-            [tx('Amount due'), formatCurrency(payment.amount)],
-            balanceOf(payment) > 0 && [tx('Balance still due'), formatCurrency(balanceOf(payment))]
-          ]}
-          total={[tx('Total received'), formatCurrency(receivedOf(payment))]} footer={tx('Thank you for your payment.')} />
+        <Receipt payment={payment} who={who(payment)} onClose={close} />
       )}
       <DeleteDialog item={dialog?.type === 'delete' && payment} title={t('payments.deletePayment')} onClose={close} onDelete={p => remove(p.id)}
         message={payment && tx('Delete the {amount} record of {tenant} for {month}? It will no longer count in any total.', {

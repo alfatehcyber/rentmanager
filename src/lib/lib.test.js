@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { daysUntil, parseDate, rentPeriodCount, shiftMonth, toISODate, todayISO } from './dates'
+import { daysUntil, parseDate, rentPeriodCount, rentalEnd, shiftMonth, toISODate, todayISO } from './dates'
 import { toCSV } from './export'
 import { balanceOf, isDue, receivedOf, totalDue, totalReceived } from './payments'
 import { splitAmount } from './utilities'
+import { simplePath, sizeFor, suggestedMode } from './workspace'
 
 afterEach(() => vi.useRealTimers())
 
@@ -68,5 +69,28 @@ describe('splitAmount', () => {
 describe('CSV export', () => {
   it('escapes quotes and disarms formulas, but keeps numbers', () => {
     expect(toCSV([{ a: 'x "y"', b: '=1+1', c: -5, d: null }])).toBe('"a","b","c","d"\r\n"x ""y""","\'=1+1","-5",""')
+  })
+})
+
+describe('versions', () => {
+  it('suggests by the number of units', () => {
+    expect([0, 5, 6, 20, 21].map(sizeFor)).toEqual(['small', 'small', 'medium', 'medium', 'large'])
+    expect(['small', 'medium', 'large'].map(suggestedMode)).toEqual(['simple', 'simple', 'advanced'])
+  })
+
+  it('sends links to advanced pages to a simple page', () => {
+    expect(['/', '/rooms', '/settings', '/admin'].map(p => simplePath(p, 'small'))).toEqual([null, null, null, null])
+    expect(['/contracts', '/payments', '/reports'].map(p => simplePath(p, 'small'))).toEqual(['/rooms', '/', '/'])
+    expect(simplePath('/reports', 'medium')).toBe(null)
+  })
+})
+
+describe('rentalEnd', () => {
+  it('ends the day before and gives one payment a month', () => {
+    expect(rentalEnd('2027-01-01', 12)).toBe('2027-12-31')
+    expect(rentalEnd('2027-01-31', 1)).toBe('2027-02-27')
+    for (const start of ['2027-01-01', '2027-01-31', '2028-02-29', '2026-12-23']) {
+      for (const months of [1, 3, 6, 12, 24]) expect(rentPeriodCount(start, rentalEnd(start, months))).toBe(months)
+    }
   })
 })

@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { Globe, Info, Moon, Palette, Shield, Sun, User } from 'lucide-react'
+import { Globe, Info, LayoutDashboard, Moon, Palette, Shield, Sun, User } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import LogoutButton from '../components/LogoutButton'
+import WorkspaceForm from '../components/WorkspaceForm'
+import { useWorkspace } from '../contexts/WorkspaceContext'
 import PasswordInput from '../components/PasswordInput'
 import { Button, DetailList, Field, Input, Notice, Select, Tabs, useSubmit } from '../components/ui'
 import { tx } from '../lib/i18n'
@@ -98,6 +101,7 @@ function Appearance() {
 export default function Settings() {
   const { t } = useLanguage()
   const [tab, setTab] = useState('profile')
+  const { simple } = useWorkspace()
   return (
     <div className="space-y-4">
       <div>
@@ -105,15 +109,17 @@ export default function Settings() {
         <p className="text-gray-500 text-xs sm:text-sm">{t('settings.subtitle')}</p>
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[
-        ['profile', t('settings.profile'), User], ['security', t('settings.security'), Shield],
+        ['profile', t('settings.profile'), User], ['workspace', tx('Simple or advanced'), LayoutDashboard], ['security', t('settings.security'), Shield],
         ['appearance', t('settings.appearance'), Palette], ['about', t('settings.about'), Info]
       ]} />
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 sm:p-6 max-w-2xl">
         {tab === 'profile' && <ProfileForm />}
+        {tab === 'workspace' && <WorkspaceForm submitLabel={t('settings.saveChanges')} onDone={() => toast.success(t('settings.saved'))} />}
         {tab === 'security' && <PasswordForm />}
         {tab === 'appearance' && <Appearance />}
         {tab === 'about' && <DetailList items={[[tx('Application'), t('app.name')], [t('settings.version'), __APP_VERSION__]]} />}
       </div>
+      {simple && <LogoutButton className="px-4 py-3 border border-gray-200 bg-white text-red-600 hover:bg-red-50" />}
     </div>
   )
 }

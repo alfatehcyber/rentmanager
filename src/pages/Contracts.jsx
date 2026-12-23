@@ -66,7 +66,7 @@ function CreateForm({ tenants, rooms, apartments, contracts, onDone, onClose }) 
   )
 }
 
-function EditForm({ contract, onDone, onClose }) {
+export function EditForm({ contract, onDone, onClose }) {
   const [form, setForm] = useState({ monthly_rent: contract.monthly_rent, deposit_amount: contract.deposit_amount || 0, notes: contract.notes || '' })
   const set = patch => setForm(prev => ({ ...prev, ...patch }))
   return (
@@ -87,7 +87,7 @@ function EditForm({ contract, onDone, onClose }) {
   )
 }
 
-function TerminateForm({ contract, who, onDone, onClose }) {
+export function TerminateForm({ contract, who, onDone, onClose, children }) {
   const [reason, setReason] = useState('')
   return (
     <Form variant="danger" submitLabel={tx('Terminate contract')} onCancel={onClose} onSubmit={async () => {
@@ -95,7 +95,7 @@ function TerminateForm({ contract, who, onDone, onClose }) {
       toast.success(tx('Contract terminated. Room {room} is free now.', { room: who.room }))
       onDone()
     }}>
-      <Notice tone="yellow">{tx('The contract of {tenant} ends now and payments for future months are cancelled. Rent already due stays owed, and the deposit is settled on the Deposits page.', { tenant: who.tenant })}</Notice>
+      {children || <Notice tone="yellow">{tx('The contract of {tenant} ends now and payments for future months are cancelled. Rent already due stays owed, and the deposit is settled on the Deposits page.', { tenant: who.tenant })}</Notice>}
       <Field label={tx('Reason for termination')}><Textarea value={reason} onChange={e => setReason(e.target.value)} /></Field>
     </Form>
   )

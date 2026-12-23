@@ -21,7 +21,7 @@ function quickSearch(tables, text) {
   ]
 }
 
-export default function Header({ onMenuClick }) {
+export default function Header({ onMenuClick, simple = false }) {
   const { profile } = useAuth()
   const { tables } = useSync()
   const { lang, toggleLang, t } = useLanguage()
@@ -39,10 +39,10 @@ export default function Header({ onMenuClick }) {
   return (
     <header className="h-14 sm:h-16 bg-white border-b border-gray-200 flex items-center justify-between px-3 sm:px-6 sticky top-0 z-30">
       <div className="flex items-center gap-2 sm:gap-4">
-        <button onClick={onMenuClick} aria-label={tx('Open menu')} className="lg:hidden p-2 hover:bg-gray-100 rounded-lg">
+        {simple ? <p className="font-bold text-blue-600">{t('app.name')}</p> : <button onClick={onMenuClick} aria-label={tx('Open menu')} className="lg:hidden p-2 hover:bg-gray-100 rounded-lg">
           <Menu className="h-5 w-5" />
-        </button>
-        <div className="hidden md:flex items-center bg-gray-100 rounded-lg px-3 py-2 relative">
+        </button>}
+        {!simple && <div className="hidden md:flex items-center bg-gray-100 rounded-lg px-3 py-2 relative">
           <Search className="h-4 w-4 text-gray-400 me-2 shrink-0" />
           <input
             type="search"
@@ -70,7 +70,7 @@ export default function Header({ onMenuClick }) {
               </div>
             </>
           )}
-        </div>
+        </div>}
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4">

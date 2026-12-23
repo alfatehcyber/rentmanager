@@ -23,6 +23,7 @@ A complete, modern web-based Property and Room Rental Management System built fo
 - **Audit Logs** — Track all system changes
 - **Notifications** — Overdue rent, new and terminated contracts
 - **Responsive Design** — Works on desktop, tablet, and mobile
+- **Simple and Advanced Versions** — The app asks how many units you rent out and suggests one: the simple version has two main pages and large text, the advanced one has everything. Same data, change it in Settings
 - **Works Without Internet** — Data is kept on the device; changes made offline upload by themselves later, each counted once
 - **Account Types** — Property owner, agent or property manager, each with a private account
 - **Multi-Tenant SaaS Architecture** — Data isolation between landlords, one Super Admin who sees how every account is doing
@@ -108,6 +109,10 @@ UPDATE users SET role = 'super_admin' WHERE email = 'you@example.com';
 - `src/lib/ledger.js` repeats the database rules on the device, so totals are right before the upload. A rule changed in SQL has to be changed there too.
 - If the server refuses a change (for example, another device already received the same payment), it is not counted, and the cloud icon in the header lists it with the reason.
 - First sign-in on a device needs internet. Signing out removes the copy, except changes that have not been uploaded.
+
+### The two versions
+
+`src/lib/workspace.js` holds the sizes, the suggestion and the pages of the simple version. The choice is stored in the sign-in account's metadata (`workspace: { mode, size }`), so it needs no database change and follows the user to other devices. In the simple version the first room makes its building and apartment by itself (`src/lib/simple.js`).
 
 ### Development
 
