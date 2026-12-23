@@ -1,0 +1,44 @@
+name: iOS check
+on: { push: { branches: [claude/ios-app-check] } }
+permissions: { contents: read }
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run ios
+      - name: Build for iPhone, unsigned
+        working-directory: ios/App
+        run: |
+          xcodebuild -version
+          V=$(node -p "require('../../package.json').version")
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build MARKETING_VERSION=$V CODE_SIGNING_ALLOWED=NO build | tail -40
+          mkdir -p ../../out/Payload && cp -R build/Build/Products/Release-iphoneos/App.app ../../out/Payload/
+          cd ../../out && zip -qry shell.ipa Payload && rm -rf Payload
+      - name: Simulator check
+        env: { VITE_SUPABASE_URL: 'http://localhost:3010', VITE_SUPABASE_ANON_KEY: x, VITE_SITE_URL: 'https://example.com' }
+        run: |
+          npm run ios
+          P=ios/App/App/public; cp check/driver.js $P/driver.js
+          sed -i '' 's|<head>|<head><script src="/driver.js"></script>|' $P/index.html
+          /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
+          (cd ios/App && set -o pipefail && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath simbuild ARCHS=arm64 build | tail -10)
+          node check/server.mjs > out/log.txt 2>&1 &
+          xcrun simctl list devices available | tee out/devices.txt
+          D=$(xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro \(' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $D; xcrun simctl bootstatus $D
+          xcrun simctl install $D ios/App/simbuild/Build/Products/Debug-iphonesimulator/App.app
+          for i in 1 2 3; do
+            xcrun simctl launch $D com.alfatehcyber.rentmanager -AppleLanguages '(ar)' -AppleLocale ar
+            for s in $(seq 60); do grep -qE "(DONE|FAILED).*" <(tail -n +1 out/log.txt | grep -E "DONE $i|FAILED") && break; sleep 2; done
+            xcrun simctl terminate $D com.alfatehcyber.rentmanager || true
+          done
+          cat out/log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-out, path: out }
