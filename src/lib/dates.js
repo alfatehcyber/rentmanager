@@ -29,6 +29,12 @@ function addMonths(date, count) {
   return new Date(date.getFullYear(), date.getMonth() + count, Math.min(date.getDate(), lastDay))
 }
 
+// The last day of a rental of so many months: 2027-01-01 and 12 give 2027-12-31.
+export function rentalEnd(start, months) {
+  const next = addMonths(parseDate(start), months)
+  return toISODate(new Date(next.getFullYear(), next.getMonth(), next.getDate() - 1))
+}
+
 // Monthly rents in a contract. Mirrors rent_period_count() in the database.
 export function rentPeriodCount(start, end) {
   const from = parseDate(start)
