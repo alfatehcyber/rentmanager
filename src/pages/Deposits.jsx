@@ -24,7 +24,7 @@ function SettleForm({ deposit, tenant, contractActive, onDone, onClose }) {
     <Form submitLabel={tx('Settle deposit')} onCancel={onClose} onSubmit={async () => {
       await settleDeposit(deposit.id, Number(refund), notes.trim())
       toast.success(tx('Deposit settled'))
-      await onDone()
+      onDone()
     }}>
       {contractActive && <Notice tone="yellow">{tx('The contract is still active. Deposits are normally settled when the tenant leaves.')}</Notice>}
       <DetailList items={[[tx('Tenant'), tenant], [tx('Deposit'), formatCurrency(deposit.amount)]]} />
@@ -40,7 +40,7 @@ function SettleForm({ deposit, tenant, contractActive, onDone, onClose }) {
 
 export default function Deposits() {
   const { t } = useLanguage()
-  const { data: deposits, loading, refresh } = useSupabase('deposits', { softDelete: false })
+  const { data: deposits, loading } = useSupabase('deposits')
   const { data: tenants } = useSupabase('tenants', { includeDeleted: true })
   const { data: contracts } = useSupabase('contracts', { includeDeleted: true })
   const { data: rooms } = useSupabase('rooms', { includeDeleted: true })
@@ -76,7 +76,7 @@ export default function Deposits() {
       {loading ? <Spinner /> : <DataTable columns={columns} data={deposits} searchPlaceholder={tx('Search deposits...')} />}
       <Modal isOpen={Boolean(settling)} onClose={() => setSettling(null)} title={tx('Settle deposit')}>
         {settling && <SettleForm deposit={settling} tenant={tenant(settling)} contractActive={contractOf[settling.contract_id]?.status === 'active'}
-          onClose={() => setSettling(null)} onDone={async () => { await refresh(); setSettling(null) }} />}
+          onClose={() => setSettling(null)} onDone={() => setSettling(null)} />}
       </Modal>
     </div>
   )

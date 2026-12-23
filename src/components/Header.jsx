@@ -1,46 +1,34 @@
-import { useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, Menu, Globe } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
-import { supabase } from '../lib/supabase'
-import { orIlike } from '../lib/search'
+import { useSync } from '../hooks/useSync'
+import { searchAll } from '../lib/search'
 import { tx } from '../lib/i18n'
-import { roleLabel } from '../lib/roles'
+import { accountLabel } from '../lib/roles'
 import { statusLabel } from './StatusBadge'
 import NotificationsPanel from './NotificationsPanel'
+import SyncStatus from './SyncStatus'
 
-async function quickSearch(userId, text) {
-  const q = text.trim()
-  if (q.length < 2) return []
-  const [tenants, rooms, buildings] = await Promise.all([
-    supabase.from('tenants').select('id, full_name, phone').eq('user_id', userId).is('deleted_at', null).or(orIlike(['full_name', 'phone'], q)).limit(5),
-    supabase.from('rooms').select('id, room_number, status, apartments!inner(apartment_number)').eq('user_id', userId).is('deleted_at', null).or(orIlike(['room_number'], q)).limit(5),
-    supabase.from('buildings').select('id, name, city').eq('user_id', userId).is('deleted_at', null).or(orIlike(['name', 'city'], q)).limit(5)
-  ])
+function quickSearch(tables, text) {
+  if (text.trim().length < 2) return []
+  const { tenants, rooms, buildings } = searchAll(tables, text, 5)
   return [
-    ...(tenants.data || []).map(t => ({ ...t, type: 'tenant', route: '/tenants' })),
-    ...(rooms.data || []).map(r => ({ ...r, display: tx('Room {room} (Apt #{apartment})', { room: r.room_number, apartment: r.apartments?.apartment_number }), type: 'room', route: '/rooms' })),
-    ...(buildings.data || []).map(b => ({ ...b, display: b.name, type: 'building', route: '/buildings' }))
+    ...tenants.map(t => ({ ...t, type: 'tenant', route: '/tenants' })),
+    ...rooms.map(r => ({ ...r, display: tx('Room {room} (Apt #{apartment})', { room: r.room_number, apartment: r.apartment?.apartment_number }), type: 'room', route: '/rooms' })),
+    ...buildings.map(b => ({ ...b, display: b.name, type: 'building', route: '/buildings' }))
   ]
 }
 
 export default function Header({ onMenuClick }) {
-  const { user, profile } = useAuth()
+  const { profile } = useAuth()
+  const { tables } = useSync()
   const { lang, toggleLang, t } = useLanguage()
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState([])
   const [showResults, setShowResults] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    const timer = setTimeout(async () => {
-      const results = await quickSearch(user.id, searchQuery)
-      if (active) setSearchResults(results) // a slower, older search must not win
-    }, 250)
-    return () => { active = false; clearTimeout(timer) }
-  }, [searchQuery, user.id])
+  const searchResults = useMemo(() => quickSearch(tables, searchQuery), [tables, searchQuery])
 
   function handleResultClick(result) {
     navigate(result.route)
@@ -95,6 +83,7 @@ export default function Header({ onMenuClick }) {
           <span className="text-xs font-medium">{lang === 'en' ? 'عربي' : 'EN'}</span>
         </button>
 
+        <SyncStatus />
         <NotificationsPanel />
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -103,7 +92,7 @@ export default function Header({ onMenuClick }) {
           </div>
           <div className="hidden sm:block">
             <p className="text-sm font-medium text-gray-700 leading-tight">{profile?.full_name || 'Admin'}</p>
-            <p className="text-xs text-gray-400 ">{tx(roleLabel(profile?.role))}</p>
+            <p className="text-xs text-gray-400 ">{accountLabel(profile)}</p>
           </div>
         </div>
       </div>

@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { AlertTriangle, CheckCircle, Edit2, Eye, Plus, Trash2, Undo2, Zap } from 'lucide-react'
-import { supabase, unwrap } from '../lib/supabase'
 import { useSupabase } from '../hooks/useSupabase'
 import { useLanguage } from '../contexts/LanguageContext'
 import DataTable from '../components/DataTable'
@@ -20,8 +19,6 @@ import { roundTo2, splitAmount } from '../lib/utilities'
 import { saveUtilityBill } from '../lib/workflow'
 
 const billStatus = bill => (bill.is_paid ? 'paid' : 'unpaid')
-
-const loadShares = async billId => unwrap(await supabase.from('utility_distributions').select('*').eq('utility_bill_id', billId))
 
 function BillForm({ bill, shares, apartments, rooms, nameOf, apartmentId, onDone, onClose }) {
   const [form, setForm] = useState({
@@ -57,7 +54,7 @@ function BillForm({ bill, shares, apartments, rooms, nameOf, apartmentId, onDone
         room_id: r.id, amount: amounts[i], percentage: method === 'percentage' ? values[i] : roundTo2((amounts[i] / total) * 100)
       })))
       toast.success(tx('Bill saved'))
-      await onDone()
+      onDone()
     }}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label={tx('Apartment')} required>
@@ -122,19 +119,13 @@ function BillForm({ bill, shares, apartments, rooms, nameOf, apartmentId, onDone
 }
 
 function BillDetails({ bill, apartment, roomOf }) {
-  const [shares, setShares] = useState(null)
-  useEffect(() => {
-    let active = true
-    loadShares(bill.id).then(rows => { if (active) setShares(rows) }, err => toast.error(errorMessage(err)))
-    return () => { active = false }
-  }, [bill.id])
+  const { data, update } = useSupabase('utility_distributions')
+  const shares = data.filter(s => s.utility_bill_id === bill.id)
 
   async function toggle(share) {
     try {
       const paid = !share.is_paid
-      const row = unwrap(await supabase.from('utility_distributions')
-        .update({ is_paid: paid, paid_amount: paid ? share.amount : 0 }).eq('id', share.id).select().single())
-      setShares(list => list.map(s => (s.id === row.id ? row : s)))
+      await update(share.id, { is_paid: paid, paid_amount: paid ? share.amount : 0 })
     } catch (err) {
       toast.error(errorMessage(err))
     }
@@ -148,22 +139,20 @@ function BillDetails({ bill, apartment, roomOf }) {
         [tx('Paid to the provider'), <StatusBadge key="status" status={billStatus(bill)} />], bill.notes && [tx('Notes'), bill.notes]
       ]} />
       <h3 className="text-sm font-semibold text-gray-700">{tx('Share of each room')}</h3>
-      {!shares ? <Spinner /> : (
-        <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100 text-sm">
-          {shares.length === 0 && <li className="p-4 text-gray-500">{tx('This bill is not split between rooms.')}</li>}
-          {shares.map(s => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-              <span className="font-medium text-gray-700">{tx('Room')} {roomOf[s.room_id]?.room_number || '-'}</span>
-              <span className="flex items-center gap-3">
-                <span>{formatCurrency(s.amount)}</span>
-                <StatusBadge status={s.is_paid ? 'paid' : 'unpaid'} />
-                <IconButton icon={s.is_paid ? Undo2 : CheckCircle} color={s.is_paid ? 'gray' : 'green'}
-                  label={tx(s.is_paid ? 'Mark as unpaid' : 'Mark as paid')} onClick={() => toggle(s)} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100 text-sm">
+        {shares.length === 0 && <li className="p-4 text-gray-500">{tx('This bill is not split between rooms.')}</li>}
+        {shares.map(s => (
+          <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+            <span className="font-medium text-gray-700">{tx('Room')} {roomOf[s.room_id]?.room_number || '-'}</span>
+            <span className="flex items-center gap-3">
+              <span>{formatCurrency(s.amount)}</span>
+              <StatusBadge status={s.is_paid ? 'paid' : 'unpaid'} />
+              <IconButton icon={s.is_paid ? Undo2 : CheckCircle} color={s.is_paid ? 'gray' : 'green'}
+                label={tx(s.is_paid ? 'Mark as unpaid' : 'Mark as paid')} onClick={() => toggle(s)} />
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -173,7 +162,8 @@ export default function Utilities() {
   const { data: buildings } = useSupabase('buildings')
   const { data: apartments } = useSupabase('apartments', { includeDeleted: true })
   const { data: rooms } = useSupabase('rooms', { includeDeleted: true })
-  const { data: bills, loading, update, remove, refresh } = useSupabase('utility_bills')
+  const { data: bills, loading, update, remove } = useSupabase('utility_bills')
+  const { data: shares } = useSupabase('utility_distributions')
   const [building, setBuilding] = useState('')
   const [apartment, setApartment] = useState('')
   const [status, setStatus] = useState('all')
@@ -193,14 +183,6 @@ export default function Utilities() {
   const total = list => formatCurrency(sumBy(list, b => Number(b.total_amount)))
   const unpaid = inPlace.filter(b => !b.is_paid)
   const currentApartments = apartments.filter(a => !a.deleted_at)
-
-  async function openEdit(row) {
-    try {
-      setDialog({ type: 'form', bill: row, shares: await loadShares(row.id) })
-    } catch (err) {
-      toast.error(errorMessage(err))
-    }
-  }
 
   async function togglePaid(row) {
     try {
@@ -224,7 +206,7 @@ export default function Utilities() {
         <div className="flex gap-0.5">
           <IconButton icon={r.is_paid ? Undo2 : CheckCircle} color={r.is_paid ? 'gray' : 'green'} label={tx(r.is_paid ? 'Mark as unpaid' : 'Mark as paid')} onClick={() => togglePaid(r)} />
           <IconButton icon={Eye} label={tx('View details')} onClick={() => setDialog({ type: 'view', bill: r })} />
-          <IconButton icon={Edit2} color="blue" label={tx('Edit')} onClick={() => openEdit(r)} />
+          <IconButton icon={Edit2} color="blue" label={tx('Edit')} onClick={() => setDialog({ type: 'form', bill: r })} />
           <IconButton icon={Trash2} color="red" label={tx('Delete')} onClick={() => setDialog({ type: 'delete', bill: r })} />
         </div>
       )
@@ -255,8 +237,8 @@ export default function Utilities() {
       {loading ? <Spinner /> : <DataTable key={status} columns={columns} data={rows} searchPlaceholder={t('utilities.searchPlaceholder')} />}
 
       <Modal isOpen={dialog?.type === 'form'} onClose={close} title={bill ? t('utilities.editUtilityBill') : t('utilities.addUtilityBill')} size="lg">
-        <BillForm bill={bill} shares={dialog?.shares} apartments={currentApartments} rooms={rooms} nameOf={nameOf} apartmentId={apartment}
-          onClose={close} onDone={async () => { await refresh(); close() }} />
+        <BillForm bill={bill} shares={bill && shares.filter(s => s.utility_bill_id === bill.id)} apartments={currentApartments} rooms={rooms} nameOf={nameOf} apartmentId={apartment}
+          onClose={close} onDone={close} />
       </Modal>
       <Modal isOpen={dialog?.type === 'view'} onClose={close} title={tx('Bill details')} size="lg">
         {bill && <BillDetails bill={bill} apartment={nameOf(bill.apartment_id)} roomOf={roomOf} />}

@@ -4,7 +4,7 @@ do $$ begin create role authenticated nologin; exception when duplicate_object t
 do $$ begin create role authenticator login password 'x' noinherit; exception when duplicate_object then null; end $$;
 grant anon, authenticated to authenticator;
 create schema auth; create schema storage; create schema extensions;
-create table auth.users(id uuid primary key default gen_random_uuid(), email text unique, raw_user_meta_data jsonb, encrypted_password text, created_at timestamptz default now());
+create table auth.users(id uuid primary key default gen_random_uuid(), email text unique, raw_user_meta_data jsonb, encrypted_password text, last_sign_in_at timestamptz, created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$;
 create function auth.role() returns text language sql stable as $$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'role' $$;
 create table storage.buckets(id text primary key,name text,public boolean);

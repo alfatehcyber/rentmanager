@@ -1,32 +1,25 @@
 import { Suspense, useState, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
-import { syncRentalStatus } from '../lib/workflow'
+import { useSync } from '../hooks/useSync'
+import { tx } from '../lib/i18n'
 import Sidebar from './Sidebar'
 import Header from './Header'
 import Spinner from './Spinner'
 import ErrorBoundary from './ErrorBoundary'
 
+function NoData() {
+  return <p className="text-center text-gray-500 py-16">{tx('Connect to the internet once to load your data on this device.')}</p>
+}
+
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [ready, setReady] = useState(false)
-  const { user } = useAuth()
+  const { ready, offline } = useSync()
   const { isRTL } = useLanguage()
   const { pathname } = useLocation()
 
   useEffect(() => { setMobileOpen(false) }, [pathname])
-
-  // Mark overdue rent and expire finished contracts before any page reads them.
-  useEffect(() => {
-    syncRentalStatus()
-      .catch(err => console.error('Status sync failed', err))
-      .finally(() => {
-        setReady(true)
-        window.dispatchEvent(new Event('rentmanager:notifications'))
-      })
-  }, [user.id])
 
   const hidden = isRTL ? 'translate-x-full' : '-translate-x-full'
 
@@ -49,7 +42,7 @@ export default function Layout() {
         <main className="p-3 sm:p-4 lg:p-5 flex-1 min-w-0">
           <ErrorBoundary key={pathname}>
             <Suspense fallback={<Spinner />}>
-              {ready ? <Outlet /> : <Spinner />}
+              {ready ? <Outlet /> : offline ? <NoData /> : <Spinner />}
             </Suspense>
           </ErrorBoundary>
         </main>

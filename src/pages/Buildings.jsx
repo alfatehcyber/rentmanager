@@ -88,7 +88,7 @@ export default function Buildings() {
   const { data: buildings, loading, insert, update, remove } = useSupabase('buildings')
   const { data: apartments } = useSupabase('apartments')
   const { data: rooms } = useSupabase('rooms')
-  const financials = useFinancials('building_financials', 'building_id', buildings)
+  const financials = useFinancials().ofBuilding
   const [openId, setOpenId] = useState(null)
   const [dialog, setDialog] = useState(null)
   const close = () => setDialog(null)

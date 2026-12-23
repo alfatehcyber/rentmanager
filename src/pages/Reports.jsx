@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { AlertCircle, DoorOpen, Droplets, FileSpreadsheet, FileText, Printer, Shield, Table, TrendingUp, Users } from 'lucide-react'
-import { supabase, fetchAll } from '../lib/supabase'
-import { useAuth } from '../contexts/AuthContext'
+import { useSync } from '../hooks/useSync'
 import { useLanguage } from '../contexts/LanguageContext'
 import Spinner from '../components/Spinner'
 import StatusBadge, { statusLabel } from '../components/StatusBadge'
@@ -14,14 +13,6 @@ import { exportCSV, exportExcel, exportPDF } from '../lib/export'
 import { tx } from '../lib/i18n'
 import { PAYMENT_TYPES, ROOM_TYPES, byId, utilityName } from '../lib/labels'
 import { balanceOf, isDue, receivedOf, sumBy, totalDue, totalReceived } from '../lib/payments'
-
-// Deleted rows are loaded too: old payments still need the names of removed rooms and tenants.
-async function loadReports(userId) {
-  const tables = ['buildings', 'apartments', 'rooms', 'tenants', 'contracts', 'payments', 'utility_bills', 'deposits']
-  const rows = await Promise.all(tables.map(table =>
-    fetchAll(() => supabase.from(table).select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id'))))
-  return Object.fromEntries(tables.map((table, i) => [table, rows[i]]))
-}
 
 const live = rows => rows.filter(r => !r.deleted_at)
 const total = (rows, key) => sumBy(rows, r => Number(r[key] || 0))
@@ -137,30 +128,19 @@ function buildReport(tab, data, { month, building, apartment }) {
 }
 
 export default function Reports() {
-  const { user } = useAuth()
   const { t } = useLanguage()
-  const [data, setData] = useState(null)
-  const [failed, setFailed] = useState(false)
+  // Deleted rows too: old payments still need the names of removed rooms and tenants.
+  const { tables: data, ready } = useSync()
   const [tab, setTab] = useState('income')
   const [month, setMonth] = useState(currentMonth())
   const [building, setBuilding] = useState('')
   const [apartment, setApartment] = useState('')
   const [exporting, setExporting] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    loadReports(user.id).then(
-      result => { if (active) setData(result) },
-      err => { if (active) { setFailed(true); toast.error(errorMessage(err)) } }
-    )
-    return () => { active = false }
-  }, [user.id])
-
   const title = t(`reports.${tab === 'income' ? 'monthlyIncome' : tab}`)
-  const buildingOf = useMemo(() => byId(data?.buildings || []), [data])
+  const buildingOf = useMemo(() => byId(data.buildings), [data])
 
-  if (failed) return <p className="text-center text-gray-500 py-16">{tx('Could not load data. Check your connection and try again.')}</p>
-  if (!data) return <Spinner />
+  if (!ready) return <Spinner />
 
   const report = buildReport(tab, data, { month, building, apartment })
   const { columns, rows, stats, period } = report

@@ -6,6 +6,7 @@ const FRIENDLY = [
   [/uq_apartments_number/, 'This apartment number already exists in this building.'],
   [/uq_rooms_number/, 'This room number already exists in this apartment.'],
   [/uq_utility_bills_period/, 'A bill of this type already exists for this apartment and month.'],
+  [/only be recorded for active contracts/, 'Payments can only be recorded for active contracts.'],
   [/row-level security|permission denied/i, 'You do not have permission to do this.'],
   [/failed to fetch|networkerror|load failed/i, 'No connection to the server. Check your internet and try again.'],
   [/invalid login credentials/i, 'Incorrect email or password.'],

@@ -13,7 +13,7 @@ import { Button, DeleteDialog, DetailList, Field, Form, IconButton, Input, Notic
 import { formatCurrency, formatCurrencyShort, generateReceiptNumber } from '../lib/currency'
 import { currentMonth, formatDate, formatMonth, todayISO } from '../lib/dates'
 import { tx } from '../lib/i18n'
-import { PAYMENT_TYPES, byId } from '../lib/labels'
+import { PAYMENT_TYPES, byId, invoiceNumber } from '../lib/labels'
 import { balanceOf, isDue, isUnpaid, receivedOf, sumBy, totalDue, totalReceived } from '../lib/payments'
 import { receivePayment } from '../lib/workflow'
 
@@ -43,7 +43,7 @@ function ReceiveForm({ payment, who, onDone, onClose }) {
     <Form variant="success" submitLabel={tx('Confirm payment')} onCancel={onClose} onSubmit={async () => {
       const saved = await receivePayment(payment.id, Number(amount), date)
       toast.success(tx(saved.status === 'paid' ? 'Paid in full.' : 'Partial payment recorded.'))
-      await onDone(saved)
+      onDone(saved)
     }}>
       <DetailList items={[
         [tx('Tenant'), who.tenant], [tx('Room'), who.room],
@@ -82,7 +82,7 @@ function AddForm({ contracts, payments, invoices, describe, insert, onDone, onCl
     })
     if (received > 0) await receivePayment(row.id, received, form.date)
     toast.success(tx('Payment recorded'))
-    await onDone()
+    onDone()
   }
 
   return (
@@ -123,7 +123,7 @@ function AddForm({ contracts, payments, invoices, describe, insert, onDone, onCl
       <Field label={tx('Invoice')}>
         <Select value={form.invoice_id} onChange={e => set({ invoice_id: e.target.value })}>
           <option value="">{tx('None')}</option>
-          {invoices.filter(i => i.contract_id === form.contract_id && i.status !== 'cancelled').map(i => <option key={i.id} value={i.id}>{i.invoice_number}</option>)}
+          {invoices.filter(i => i.contract_id === form.contract_id && i.status !== 'cancelled').map(i => <option key={i.id} value={i.id}>{invoiceNumber(i)}</option>)}
         </Select>
       </Field>
       <Field label={tx('Notes')}><Textarea value={form.notes} onChange={e => set({ notes: e.target.value })} /></Field>
@@ -167,7 +167,7 @@ function EditForm({ payment, invoices, update, onClose }) {
         <Field label={tx('Invoice')}>
           <Select value={form.invoice_id} onChange={e => set({ invoice_id: e.target.value })}>
             <option value="">{tx('None')}</option>
-            {invoices.filter(i => i.contract_id === payment.contract_id && (i.status !== 'cancelled' || i.id === payment.invoice_id)).map(i => <option key={i.id} value={i.id}>{i.invoice_number}</option>)}
+            {invoices.filter(i => i.contract_id === payment.contract_id && (i.status !== 'cancelled' || i.id === payment.invoice_id)).map(i => <option key={i.id} value={i.id}>{invoiceNumber(i)}</option>)}
           </Select>
         </Field>
       </div>
@@ -185,7 +185,7 @@ export default function Payments() {
   const { data: tenants } = useSupabase('tenants', { includeDeleted: true })
   const { data: rooms } = useSupabase('rooms', { includeDeleted: true })
   const { data: invoices } = useSupabase('invoices')
-  const { data: payments, loading, insert, update, remove, refresh } = useSupabase('payments')
+  const { data: payments, loading, insert, update, remove } = useSupabase('payments')
   const [filter, setFilter] = useState('due')
   const [dialog, setDialog] = useState(null)
   const close = () => setDialog(null)
@@ -243,19 +243,18 @@ export default function Payments() {
       {loading ? <Spinner /> : <DataTable key={filter} columns={columns} data={rows} searchPlaceholder={t('payments.searchPlaceholder')} />}
 
       <Modal isOpen={dialog?.type === 'add'} onClose={close} title={t('payments.recordPayment')} size="lg">
-        <AddForm contracts={activeContracts} payments={payments} invoices={invoices} describe={describe} insert={insert} onClose={close}
-          onDone={async () => { await refresh(); close() }} />
+        <AddForm contracts={activeContracts} payments={payments} invoices={invoices} describe={describe} insert={insert} onClose={close} onDone={close} />
       </Modal>
       <Modal isOpen={dialog?.type === 'edit'} onClose={close} title={t('payments.editPayment')} size="lg">
         {payment && <EditForm payment={payment} invoices={invoices} update={update} onClose={close} />}
       </Modal>
       <Modal isOpen={dialog?.type === 'receive'} onClose={close} title={tx('Receive payment')}>
         {payment && <ReceiveForm payment={payment} who={who(payment)} onClose={close}
-          onDone={async saved => { await refresh(); setDialog({ type: 'receipt', payment: saved }) }} />}
+          onDone={saved => setDialog({ type: 'receipt', payment: saved })} />}
       </Modal>
       <Modal isOpen={dialog?.type === 'view'} onClose={close} title={tx('Payment details')}>
         {payment && <DetailList items={[
-          [tx('Reference'), <span key="ref" dir="ltr">{payment.reference_number}</span>],
+          [tx('Reference'), <span key="ref" dir="ltr">{payment.reference_number || '-'}</span>],
           [tx('Tenant'), who(payment).tenant], [tx('Room'), who(payment).room],
           [tx('Type'), tx(PAYMENT_TYPES[payment.payment_type])],
           [tx('Period'), formatMonth(payment.payment_month)],
@@ -264,7 +263,7 @@ export default function Payments() {
           [tx('Amount received'), formatCurrency(receivedOf(payment))],
           [tx('Balance'), formatCurrency(balanceOf(payment))],
           payment.payment_date && [tx('Payment date'), formatDate(payment.payment_date)],
-          payment.invoice_id && [tx('Invoice'), invoiceOf[payment.invoice_id]?.invoice_number || '-'],
+          payment.invoice_id && [tx('Invoice'), invoiceOf[payment.invoice_id] ? invoiceNumber(invoiceOf[payment.invoice_id]) : '-'],
           payment.is_advance && [tx('Advance payment'), tx('Yes')],
           payment.notes && [tx('Notes'), payment.notes]
         ]} />}
@@ -275,7 +274,7 @@ export default function Payments() {
             [tx('Received from'), who(payment).tenant], [tx('Room'), who(payment).room],
             [tx('For'), `${tx(PAYMENT_TYPES[payment.payment_type])}, ${formatMonth(payment.payment_month)}`],
             [tx('Payment date'), formatDate(payment.payment_date)],
-            [tx('Reference'), <span key="ref" dir="ltr">{payment.reference_number}</span>],
+            [tx('Reference'), <span key="ref" dir="ltr">{payment.reference_number || '-'}</span>],
             [tx('Amount due'), formatCurrency(payment.amount)],
             balanceOf(payment) > 0 && [tx('Balance still due'), formatCurrency(balanceOf(payment))]
           ]}

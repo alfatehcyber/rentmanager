@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
+import { useState } from 'react'
 import { Bell, X, Info, AlertTriangle, CheckCircle, AlertCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../contexts/AuthContext'
+import { useSupabase } from '../hooks/useSupabase'
 import { timeAgo } from '../lib/dates'
 import { tx } from '../lib/i18n'
 
@@ -20,46 +19,18 @@ const typeColors = {
   danger: 'bg-red-50 text-red-600'
 }
 
-async function fetchNotifications(userId) {
-  const { data } = await supabase.from('notifications').select('*')
-    .eq('user_id', userId).order('created_at', { ascending: false }).limit(50)
-  return data
-}
-
 export default function NotificationsPanel() {
   const [open, setOpen] = useState(false)
-  const [notifications, setNotifications] = useState([])
-  const unreadCount = notifications.filter(n => !n.is_read).length
-  const { user } = useAuth()
+  const { data: notifications, update } = useSupabase('notifications')
+  const unread = notifications.filter(n => !n.is_read)
+  const unreadCount = unread.length
   const navigate = useNavigate()
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      if (document.hidden) return
-      const rows = await fetchNotifications(user.id)
-      if (active && rows) setNotifications(rows)
-    }
-    load()
-    const interval = setInterval(load, 30000)
-    document.addEventListener('visibilitychange', load)
-    window.addEventListener('rentmanager:notifications', load)
-    return () => {
-      active = false
-      clearInterval(interval)
-      document.removeEventListener('visibilitychange', load)
-      window.removeEventListener('rentmanager:notifications', load)
-    }
-  }, [user.id])
-
-  async function markAsRead(id) {
-    await supabase.from('notifications').update({ is_read: true }).eq('id', id)
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n))
-  }
+  // Not worth an error message: it stays unread and can be opened again.
+  const markAsRead = id => update(id, { is_read: true }).catch(() => {})
 
   async function markAllRead() {
-    await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false)
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
+    for (const n of unread) await markAsRead(n.id)
   }
 
   function handleClick(notification) {
@@ -102,7 +73,7 @@ export default function NotificationsPanel() {
             <div className="overflow-y-auto flex-1">
               {notifications.length === 0 ? (
                 <div className="py-8 text-center text-gray-400 text-sm">
-                  No notifications yet
+                  {tx('No notifications yet')}
                 </div>
               ) : (
                 notifications.map(n => {
