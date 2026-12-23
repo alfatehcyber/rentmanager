@@ -8,6 +8,7 @@ import AuthCard from '../components/AuthCard'
 import PasswordInput from '../components/PasswordInput'
 import { errorMessage } from '../lib/errors'
 import { tx } from '../lib/i18n'
+import { ACCOUNT_TYPES } from '../lib/roles'
 
 const inputClass = 'w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none'
 
@@ -18,6 +19,8 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
+  const [accountType, setAccountType] = useState('')
+  const [business, setBusiness] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -37,7 +40,9 @@ export default function Login() {
       if (mode === 'login') {
         await login(email.trim(), password)
       } else if (mode === 'signup') {
-        const signedIn = await signup(email.trim(), password, fullName.trim())
+        const signedIn = await signup(email.trim(), password, {
+          full_name: fullName.trim(), account_type: accountType, business_name: business.trim()
+        })
         if (!signedIn) {
           toast.success(tx('Account created. Open the link we sent to your email to activate it.'), { duration: 8000 })
           switchTo('login')
@@ -66,10 +71,23 @@ export default function Login() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {mode === 'signup' && (
-          <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">{t('auth.fullName')}</label>
-            <input id="name" type="text" autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} className={inputClass} required />
-          </div>
+          <>
+            <div>
+              <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">{t('auth.fullName')}</label>
+              <input id="name" type="text" autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} className={inputClass} required />
+            </div>
+            <div>
+              <label htmlFor="account-type" className="block text-sm font-medium text-gray-700 mb-1">{tx('You are')}</label>
+              <select id="account-type" value={accountType} onChange={e => setAccountType(e.target.value)} className={inputClass} required>
+                <option value="">{tx('Select')}</option>
+                {Object.entries(ACCOUNT_TYPES).map(([value, label]) => <option key={value} value={value}>{tx(label)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="business" className="block text-sm font-medium text-gray-700 mb-1">{tx('Business name (optional)')}</label>
+              <input id="business" type="text" autoComplete="organization" value={business} onChange={e => setBusiness(e.target.value)} className={inputClass} />
+            </div>
+          </>
         )}
         <div>
           <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">{t('auth.email')}</label>

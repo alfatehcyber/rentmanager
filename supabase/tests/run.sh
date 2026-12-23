@@ -10,3 +10,6 @@ for f in tests/00_supabase_stub schema business_logic integration_migration pro_
 run v2_upgrade.sql
 run v2_upgrade.sql # must be safe to repeat
 PGOPTIONS='-c client_min_messages=notice' psql -q -v ON_ERROR_STOP=1 -d "$DB" -f tests/02_v2_upgrade_test.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
+run offline_sync.sql
+run offline_sync.sql
+PGOPTIONS='-c client_min_messages=notice' psql -q -v ON_ERROR_STOP=1 -d "$DB" -f tests/03_offline_sync_test.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'

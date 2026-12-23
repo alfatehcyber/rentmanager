@@ -23,8 +23,9 @@ A complete, modern web-based Property and Room Rental Management System built fo
 - **Audit Logs** — Track all system changes
 - **Notifications** — Overdue rent, new and terminated contracts
 - **Responsive Design** — Works on desktop, tablet, and mobile
-- **Role-Based Access Control** — Super Admin, Landlord, Manager, Staff, User roles
-- **Multi-Tenant SaaS Architecture** — Data isolation between landlords, Super Admin visibility across all accounts
+- **Works Without Internet** — Data is kept on the device; changes made offline upload by themselves later, each counted once
+- **Account Types** — Property owner, agent or property manager, each with a private account
+- **Multi-Tenant SaaS Architecture** — Data isolation between landlords, one Super Admin who sees how every account is doing
 
 ## Tech Stack
 
@@ -37,7 +38,7 @@ A complete, modern web-based Property and Room Rental Management System built fo
 
 ## Database Schema
 
-14 tables, all protected by Row Level Security:
+15 tables, all protected by Row Level Security:
 - `users` — User accounts and roles
 - `buildings` — Property buildings
 - `apartments` — Apartments within buildings
@@ -52,6 +53,7 @@ A complete, modern web-based Property and Room Rental Management System built fo
 - `notifications` — System notifications
 - `audit_logs` — Activity audit trail
 - `tenant_activities` — Tenant activity timeline
+- `sync_operations` — Changes already received from devices, so a resend is not counted twice
 
 ## Getting Started
 
@@ -87,8 +89,9 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 4. `pro_upgrade.sql`
 5. `multi_tenant_migration.sql`
 6. `v2_upgrade.sql`
+7. `offline_sync.sql`
 
-**Upgrading a project that already has data.** Back up the database, then run only `v2_upgrade.sql`, and do it **before** deploying version 2 of the app. The app calls functions that this file creates. It is safe to run more than once.
+**Upgrading a project that already has data.** Back up the database, then run `v2_upgrade.sql` (skip it if the project is already on version 2) and `offline_sync.sql`, **before** deploying the app. The app calls functions that these files create. Both are safe to run more than once, and version 2.0 of the app keeps working after `offline_sync.sql`.
 
 **Super admin.** Sign up in the app, then run this once with your own email:
 
@@ -97,6 +100,14 @@ UPDATE users SET role = 'super_admin' WHERE email = 'you@example.com';
 ```
 
 > Never disable Row Level Security. The anon key is public, so RLS is the only thing that keeps one landlord's data away from another.
+
+### How offline work is stored
+
+- The pages read a copy of the account's data in the browser (IndexedDB), refreshed from the server while there is internet.
+- Every change is first written to a queue on the device, then sent to the database function `apply_operation`. The function stores the change's id together with its effect, so sending the same change again does nothing.
+- `src/lib/ledger.js` repeats the database rules on the device, so totals are right before the upload. A rule changed in SQL has to be changed there too.
+- If the server refuses a change (for example, another device already received the same payment), it is not counted, and the cloud icon in the header lists it with the reason.
+- First sign-in on a device needs internet. Signing out removes the copy, except changes that have not been uploaded.
 
 ### Development
 

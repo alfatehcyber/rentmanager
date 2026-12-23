@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Clock, Edit2, Eye, Plus, StopCircle, Trash2 } from 'lucide-react'
-import { supabase, unwrap } from '../lib/supabase'
 import { useSupabase } from '../hooks/useSupabase'
 import { useLanguage } from '../contexts/LanguageContext'
 import DataTable from '../components/DataTable'
@@ -11,7 +10,6 @@ import StatusBadge, { statusLabel } from '../components/StatusBadge'
 import { Button, DeleteDialog, DetailList, Field, Form, IconButton, Input, Notice, PageHeader, Pills, Select, Textarea } from '../components/ui'
 import { formatCurrency, formatCurrencyShort } from '../lib/currency'
 import { daysUntil, formatDate, formatMonth, rentPeriodCount } from '../lib/dates'
-import { errorMessage } from '../lib/errors'
 import { tx } from '../lib/i18n'
 import { byId } from '../lib/labels'
 import { totalDue, totalReceived } from '../lib/payments'
@@ -30,7 +28,7 @@ function CreateForm({ tenants, rooms, apartments, contracts, onDone, onClose }) 
     <Form submitLabel={tx('Create')} onCancel={onClose} onSubmit={async () => {
       await createContract({ ...form, monthly_rent: Number(form.monthly_rent), deposit_amount: Number(form.deposit_amount) || 0 })
       toast.success(tx('Contract created with {count} monthly payments.', { count }))
-      await onDone()
+      onDone()
     }}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label={tx('Tenant')} required>
@@ -75,7 +73,7 @@ function EditForm({ contract, onDone, onClose }) {
     <Form submitLabel={tx('Save')} onCancel={onClose} onSubmit={async () => {
       await updateContractTerms(contract.id, { ...form, monthly_rent: Number(form.monthly_rent), deposit_amount: Number(form.deposit_amount) || 0 })
       toast.success(tx('Contract updated'))
-      await onDone()
+      onDone()
     }}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label={tx('Monthly rent')} required><Input type="number" value={form.monthly_rent} onChange={e => set({ monthly_rent: e.target.value })} min="0.01" step="0.01" required /></Field>
@@ -95,7 +93,7 @@ function TerminateForm({ contract, who, onDone, onClose }) {
     <Form variant="danger" submitLabel={tx('Terminate contract')} onCancel={onClose} onSubmit={async () => {
       await terminateContract(contract.id, reason.trim())
       toast.success(tx('Contract terminated. Room {room} is free now.', { room: who.room }))
-      await onDone()
+      onDone()
     }}>
       <Notice tone="yellow">{tx('The contract of {tenant} ends now and payments for future months are cancelled. Rent already due stays owed, and the deposit is settled on the Deposits page.', { tenant: who.tenant })}</Notice>
       <Field label={tx('Reason for termination')}><Textarea value={reason} onChange={e => setReason(e.target.value)} /></Field>
@@ -104,14 +102,8 @@ function TerminateForm({ contract, who, onDone, onClose }) {
 }
 
 function Details({ contract, who }) {
-  const [payments, setPayments] = useState(null)
-  useEffect(() => {
-    let active = true
-    supabase.from('payments').select('*').eq('contract_id', contract.id).is('deleted_at', null).order('payment_month')
-      .then(unwrap)
-      .then(rows => { if (active) setPayments(rows) }, err => toast.error(errorMessage(err)))
-    return () => { active = false }
-  }, [contract.id])
+  const { data } = useSupabase('payments')
+  const payments = data.filter(p => p.contract_id === contract.id).sort((a, b) => a.payment_month.localeCompare(b.payment_month))
 
   return (
     <div className="space-y-4">
@@ -121,21 +113,19 @@ function Details({ contract, who }) {
         [tx('Period'), `${formatDate(contract.start_date)} - ${formatDate(contract.end_date)}`],
         [tx('Monthly rent'), formatCurrency(contract.monthly_rent)],
         [tx('Deposit'), formatCurrency(contract.deposit_amount)],
-        payments && [tx('Received'), formatCurrency(totalReceived(payments))],
-        payments && [tx('Due now'), formatCurrency(totalDue(payments))],
+        [tx('Received'), formatCurrency(totalReceived(payments))],
+        [tx('Due now'), formatCurrency(totalDue(payments))],
         contract.notes && [tx('Notes'), contract.notes]
       ]} />
       <h3 className="text-sm font-semibold text-gray-700">{tx('Payments')}</h3>
-      {!payments ? <Spinner /> : (
-        <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100">
-          {payments.map(p => (
-            <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-              <span className="text-gray-700">{formatMonth(p.payment_month)}</span>
-              <span className="flex items-center gap-3"><span className="font-medium">{formatCurrency(p.amount)}</span><StatusBadge status={p.status} /></span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100">
+        {payments.map(p => (
+          <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+            <span className="text-gray-700">{formatMonth(p.payment_month)}</span>
+            <span className="flex items-center gap-3"><span className="font-medium">{formatCurrency(p.amount)}</span><StatusBadge status={p.status} /></span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -143,13 +133,12 @@ function Details({ contract, who }) {
 export default function Contracts() {
   const { t } = useLanguage()
   const { data: tenants } = useSupabase('tenants', { includeDeleted: true })
-  const { data: rooms, refresh: refreshRooms } = useSupabase('rooms', { includeDeleted: true })
+  const { data: rooms } = useSupabase('rooms', { includeDeleted: true })
   const { data: apartments } = useSupabase('apartments', { includeDeleted: true })
-  const { data: contracts, loading, remove, refresh } = useSupabase('contracts')
+  const { data: contracts, loading, remove } = useSupabase('contracts')
   const [filter, setFilter] = useState('all')
   const [dialog, setDialog] = useState(null)
   const close = () => setDialog(null)
-  const done = async () => { await Promise.all([refresh(), refreshRooms()]); close() }
   const contract = dialog?.contract
 
   const tenantOf = useMemo(() => byId(tenants), [tenants])
@@ -207,13 +196,13 @@ export default function Contracts() {
       {loading ? <Spinner /> : <DataTable key={filter} columns={columns} data={rows} searchPlaceholder={t('contracts.searchPlaceholder')} />}
 
       <Modal isOpen={dialog?.type === 'add'} onClose={close} title={t('contracts.addContract')} size="lg">
-        <CreateForm tenants={tenants.filter(p => !p.deleted_at)} rooms={rooms.filter(r => !r.deleted_at)} apartments={apartmentOf} contracts={contracts} onDone={done} onClose={close} />
+        <CreateForm tenants={tenants.filter(p => !p.deleted_at)} rooms={rooms.filter(r => !r.deleted_at)} apartments={apartmentOf} contracts={contracts} onDone={close} onClose={close} />
       </Modal>
       <Modal isOpen={dialog?.type === 'edit'} onClose={close} title={t('contracts.editContract')}>
-        {contract && <EditForm contract={contract} onDone={done} onClose={close} />}
+        {contract && <EditForm contract={contract} onDone={close} onClose={close} />}
       </Modal>
       <Modal isOpen={dialog?.type === 'terminate'} onClose={close} title={t('contracts.terminateContract')}>
-        {contract && <TerminateForm contract={contract} who={who(contract)} onDone={done} onClose={close} />}
+        {contract && <TerminateForm contract={contract} who={who(contract)} onDone={close} onClose={close} />}
       </Modal>
       <Modal isOpen={dialog?.type === 'view'} onClose={close} title={tx('Contract details')} size="lg">
         {contract && <Details contract={contract} who={who(contract)} />}

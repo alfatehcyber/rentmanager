@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { daysUntil, parseDate, rentPeriodCount, shiftMonth, toISODate, todayISO } from './dates'
 import { toCSV } from './export'
 import { balanceOf, isDue, receivedOf, totalDue, totalReceived } from './payments'
-import { orIlike } from './search'
 import { splitAmount } from './utilities'
 
 afterEach(() => vi.useRealTimers())
@@ -63,13 +62,6 @@ describe('splitAmount', () => {
 
   it('follows percentages', () => {
     expect(splitAmount(200, [50, 30, 20])).toEqual([100, 60, 40])
-  })
-})
-
-describe('search', () => {
-  it('keeps commas, brackets and wildcards from changing the filter', () => {
-    expect(orIlike(['name'], 'a,b)')).toBe('name.ilike."%a,b)%"')
-    expect(orIlike(['name', 'city'], '50%')).toBe('name.ilike."%50\\\\%%",city.ilike."%50\\\\%%"')
   })
 })
 

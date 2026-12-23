@@ -5,7 +5,13 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const isConfigured = Boolean(supabaseUrl && supabaseAnonKey)
 
-export const supabase = isConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null
+// The library's own default name, spelled out because offline sign-in looks for it.
+const storageKey = isConfigured ? `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token` : ''
+export const supabase = isConfigured ? createClient(supabaseUrl, supabaseAnonKey, { auth: { storageKey } }) : null
+
+// True while the device still holds a sign-in, even one that cannot be renewed without internet.
+export const hasStoredSession = () => localStorage.getItem(storageKey) !== null
+export const removeStoredSession = () => localStorage.removeItem(storageKey)
 
 const PAGE_SIZE = 1000
 
