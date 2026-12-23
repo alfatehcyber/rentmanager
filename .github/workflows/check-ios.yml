@@ -1,6 +1,6 @@
 name: iOS check
 on: { push: { branches: [claude/ios-app-check] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   ios:
     runs-on: macos-26
@@ -20,8 +20,10 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build MARKETING_VERSION=$V CODE_SIGNING_ALLOWED=NO build | tail -40
           mkdir -p ../../out/Payload && cp -R build/Build/Products/Release-iphoneos/App.app ../../out/Payload/
           cd ../../out && zip -qry shell.ipa Payload && rm -rf Payload
-      - uses: actions/upload-artifact@v4
-        with: { name: shell, path: out }
+      - if: always()
+        run: |
+          cd out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm out
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/claude/ios-app-check-ios
   sim:
     runs-on: macos-26
     timeout-minutes: 30
@@ -50,6 +52,7 @@ jobs:
             xcrun simctl terminate $D com.alfatehcyber.rentmanager || true
           done
           cat out/log.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: sim, path: out }
+      - if: always()
+        run: |
+          cd out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm out
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/claude/ios-app-check-sim
