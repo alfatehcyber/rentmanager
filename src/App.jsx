@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from './contexts/AuthContext'
+import { WorkspaceProvider, useWorkspace } from './contexts/WorkspaceContext'
 import { LanguageProvider } from './contexts/LanguageContext'
 import { isConfigured } from './lib/supabase'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -23,7 +24,11 @@ const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Search = lazy(() => import('./pages/Search'))
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
+const SimpleHome = lazy(() => import('./pages/SimpleHome'))
+const SimpleRooms = lazy(() => import('./pages/SimpleRooms'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+
+const ByVersion = ({ simple, advanced }) => (useWorkspace().simple ? simple : advanced)
 
 const toastOptions = {
   duration: 3000,
@@ -46,30 +51,32 @@ export default function App() {
     <ErrorBoundary>
       <LanguageProvider>
         <AuthProvider>
-          <BrowserRouter>
-            <Toaster position="bottom-center" containerStyle={{ bottom: 'calc(16px + var(--safe-bottom))' }} toastOptions={toastOptions} />
-            <Routes>
-              <Route path="/login" element={<Login />} />
-              <Route path="/reset-password" element={<Suspense fallback={null}><ResetPassword /></Suspense>} />
-              <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-                <Route index element={<Dashboard />} />
-                <Route path="buildings" element={<Buildings />} />
-                <Route path="apartments" element={<Apartments />} />
-                <Route path="rooms" element={<Rooms />} />
-                <Route path="tenants" element={<Tenants />} />
-                <Route path="contracts" element={<Contracts />} />
-                <Route path="payments" element={<Payments />} />
-                <Route path="invoices" element={<Invoices />} />
-                <Route path="deposits" element={<Deposits />} />
-                <Route path="utilities" element={<Utilities />} />
-                <Route path="reports" element={<Reports />} />
-                <Route path="settings" element={<Settings />} />
-                <Route path="search" element={<Search />} />
-                <Route path="admin" element={<ProtectedRoute superAdminOnly><AdminDashboard /></ProtectedRoute>} />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
+          <WorkspaceProvider>
+            <BrowserRouter>
+              <Toaster position="bottom-center" containerStyle={{ bottom: 'calc(16px + var(--bottom-bar, 0px) + var(--safe-bottom, 0px))' }} toastOptions={toastOptions} />
+              <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route path="/reset-password" element={<Suspense fallback={null}><ResetPassword /></Suspense>} />
+                <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+                  <Route index element={<ByVersion simple={<SimpleHome />} advanced={<Dashboard />} />} />
+                  <Route path="buildings" element={<Buildings />} />
+                  <Route path="apartments" element={<Apartments />} />
+                  <Route path="rooms" element={<ByVersion simple={<SimpleRooms />} advanced={<Rooms />} />} />
+                  <Route path="tenants" element={<Tenants />} />
+                  <Route path="contracts" element={<Contracts />} />
+                  <Route path="payments" element={<Payments />} />
+                  <Route path="invoices" element={<Invoices />} />
+                  <Route path="deposits" element={<Deposits />} />
+                  <Route path="utilities" element={<Utilities />} />
+                  <Route path="reports" element={<Reports />} />
+                  <Route path="settings" element={<Settings />} />
+                  <Route path="search" element={<Search />} />
+                  <Route path="admin" element={<ProtectedRoute superAdminOnly><AdminDashboard /></ProtectedRoute>} />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </BrowserRouter>
+          </WorkspaceProvider>
         </AuthProvider>
       </LanguageProvider>
     </ErrorBoundary>

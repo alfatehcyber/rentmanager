@@ -66,6 +66,10 @@
 }
 
 @layer base {
+  /* The simple version is easier to read: every size grows with the root. */
+  html.simple { font-size: 112.5%; }
+  @media (max-width: 639px) { html.simple { --bottom-bar: 4.5rem; } }
+
   /* The default border colour was the text colour, which drew heavy black rules. */
   *, ::before, ::after { border-color: var(--color-gray-200); }
 

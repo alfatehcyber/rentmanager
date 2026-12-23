@@ -16,7 +16,7 @@ import { byId } from '../lib/labels'
 import { sumBy } from '../lib/payments'
 import { settleDeposit } from '../lib/workflow'
 
-function SettleForm({ deposit, tenant, contractActive, onDone, onClose }) {
+export function SettleForm({ deposit, tenant, contractActive, onDone, onClose }) {
   const [refund, setRefund] = useState(deposit.amount)
   const [notes, setNotes] = useState('')
   const kept = Number(deposit.amount) - Number(refund || 0)

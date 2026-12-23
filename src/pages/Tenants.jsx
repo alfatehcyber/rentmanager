@@ -20,7 +20,7 @@ import { isDue, receivedOf, sumBy, totalDue, totalReceived } from '../lib/paymen
 
 const FIELDS = ['full_name', 'phone', 'email', 'nationality', 'id_number', 'emergency_contact', 'notes']
 
-function TenantForm({ tenant, insert, update, onClose }) {
+export function TenantForm({ tenant, insert, update, onClose }) {
   const { t } = useLanguage()
   const [form, setForm] = useState(Object.fromEntries(FIELDS.map(f => [f, tenant?.[f] || ''])))
   const bind = key => ({ value: form[key], onChange: e => setForm({ ...form, [key]: e.target.value }) })

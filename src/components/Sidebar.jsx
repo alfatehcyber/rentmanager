@@ -1,15 +1,13 @@
-import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, DoorOpen, Users, FileText,
-  CreditCard, Zap, BarChart3, Settings, LogOut, ChevronLeft,
+  CreditCard, Zap, BarChart3, Settings, ChevronLeft,
   ChevronRight, Home, Search, Shield, Banknote, Receipt
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
-import { useSync } from '../hooks/useSync'
 import { tx } from '../lib/i18n'
-import LogoutDialog from './LogoutDialog'
+import LogoutButton from './LogoutButton'
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, key: 'nav.dashboard' },
@@ -30,10 +28,8 @@ const navItems = [
 const adminItem = { to: '/admin', icon: Shield, key: 'nav.admin' }
 
 export default function Sidebar({ collapsed, setCollapsed }) {
-  const { logout, isSuperAdmin } = useAuth()
+  const { isSuperAdmin } = useAuth()
   const { t, isRTL } = useLanguage()
-  const { pending, failed } = useSync()
-  const [confirming, setConfirming] = useState(false)
 
   const ChevronIcon = isRTL ? ChevronRight : ChevronLeft
 
@@ -87,15 +83,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
       </nav>
 
       <div className="border-t border-slate-700 p-2">
-        <button
-          onClick={() => (pending.length + failed.length ? setConfirming(true) : logout())}
-          className={`flex items-center gap-3 px-4 py-2.5 w-full rounded-lg text-slate-300 hover:bg-red-600 hover:text-white transition-colors ${collapsed ? 'justify-center px-2' : ''}`}
-          title={collapsed ? t('nav.logout') : undefined}
-        >
-          <LogOut className="h-5 w-5 shrink-0" />
-          {!collapsed && <span className="text-sm">{t('nav.logout')}</span>}
-        </button>
-        <LogoutDialog isOpen={confirming} onClose={() => setConfirming(false)} />
+        <LogoutButton iconOnly={collapsed} className={`w-full px-4 py-2.5 text-slate-300 hover:bg-red-600 hover:text-white ${collapsed ? 'justify-center px-2' : ''}`} />
       </div>
     </aside>
   )
