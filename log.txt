@@ -1,0 +1,46 @@
+up
+run 1 lang=ar safe=62px strip=62px inner=402x874 path=/login
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/1-login.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/2-home.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/3-scrolled.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/4-bottom.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/5-menu.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/6-notifications.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/7-form.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/8-payments.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/9-reports.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/10-share-pdf.png
+DONE 1
+run 2 lang=ar safe=62px strip=62px inner=402x874 path=/
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/11-still-signed-in.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/12-print.png
+DONE 2
+run 3 lang=ar safe=62px strip=62px inner=402x874 path=/
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 08F9FE50-A0C9-426F-BD76-66FB3FC05DE9 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/rentmanager/rentmanager/out/13-ipad-or-dark.png
+DONE 3
