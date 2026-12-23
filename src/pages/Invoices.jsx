@@ -13,7 +13,7 @@ import { Button, Field, Form, IconButton, Input, PageHeader, Select } from '../c
 import { formatCurrency } from '../lib/currency'
 import { currentMonth, formatMonth } from '../lib/dates'
 import { tx } from '../lib/i18n'
-import { byId } from '../lib/labels'
+import { byId, invoiceNumber } from '../lib/labels'
 import { sumBy } from '../lib/payments'
 import { generateInvoice } from '../lib/workflow'
 
@@ -30,7 +30,7 @@ function GenerateForm({ contracts, describe, onDone, onClose }) {
     <Form submitLabel={tx('Create invoice')} onCancel={onClose} onSubmit={async () => {
       const invoice = await generateInvoice(contractId, month)
       toast.success(tx('Invoice created'))
-      await onDone(invoice)
+      onDone(invoice)
     }}>
       <Field label={tx('Contract')} required>
         <Select value={contractId} onChange={e => setContractId(e.target.value)} required>
@@ -50,7 +50,7 @@ export default function Invoices() {
   const { data: contracts } = useSupabase('contracts')
   const { data: tenants } = useSupabase('tenants', { includeDeleted: true })
   const { data: rooms } = useSupabase('rooms', { includeDeleted: true })
-  const { data: invoices, loading, update, refresh } = useSupabase('invoices')
+  const { data: invoices, loading, update } = useSupabase('invoices')
   const [dialog, setDialog] = useState(null)
   const close = () => setDialog(null)
   const invoice = dialog?.invoice
@@ -62,7 +62,7 @@ export default function Invoices() {
   const open = invoices.filter(i => i.status !== 'cancelled')
 
   const columns = [
-    { key: 'invoice_number', label: tx('Invoice'), searchValue: r => r.invoice_number, render: v => <span className="font-mono text-xs" dir="ltr">{v}</span> },
+    { key: 'invoice_number', label: tx('Invoice'), searchValue: r => r.invoice_number, render: (v, r) => (v ? <span className="font-mono text-xs" dir="ltr">{v}</span> : invoiceNumber(r)) },
     { key: 'tenant_id', label: tx('Tenant'), searchValue: tenant, render: (_, r) => <span className="font-medium">{tenant(r)}</span> },
     { key: 'room_id', label: tx('Room'), searchValue: room, render: (_, r) => room(r) },
     { key: 'billing_month', label: tx('Month'), searchValue: r => `${r.billing_month} ${formatMonth(r.billing_month)}`, render: v => formatMonth(v) },
@@ -96,7 +96,7 @@ export default function Invoices() {
 
       <Modal isOpen={dialog?.type === 'add'} onClose={close} title={tx('Create invoice')}>
         <GenerateForm contracts={contracts} describe={c => `${tenant(c)} - ${room(c)}`} onClose={close}
-          onDone={async created => { await refresh(); setDialog({ type: 'view', invoice: created }) }} />
+          onDone={created => setDialog({ type: 'view', invoice: created })} />
       </Modal>
       <Modal isOpen={dialog?.type === 'cancel'} onClose={close} title={tx('Cancel invoice')} size="sm">
         <Form variant="danger" submitLabel={tx('Cancel invoice')} onCancel={close} onSubmit={async () => {
@@ -104,11 +104,11 @@ export default function Invoices() {
           toast.success(tx('Invoice cancelled'))
           close()
         }}>
-          <p className="text-sm text-gray-700">{tx('Cancel invoice {number}? The payments themselves do not change, and you can create a new invoice for the same month.', { number: invoice?.invoice_number })}</p>
+          <p className="text-sm text-gray-700">{tx('Cancel invoice {number}? The payments themselves do not change, and you can create a new invoice for the same month.', { number: invoice && invoiceNumber(invoice) })}</p>
         </Form>
       </Modal>
       {dialog?.type === 'view' && (
-        <PrintSheet title={tx('Invoice')} number={invoice.invoice_number} onClose={close}
+        <PrintSheet title={tx('Invoice')} number={invoiceNumber(invoice)} onClose={close}
           lines={[
             [tx('Tenant'), tenant(invoice)], [tx('Room'), room(invoice)], [tx('Period'), formatMonth(invoice.billing_month)],
             [tx('Status'), statusLabel(invoice.status)],

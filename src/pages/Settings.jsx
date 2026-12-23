@@ -4,18 +4,20 @@ import { Globe, Info, Moon, Palette, Shield, Sun, User } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import PasswordInput from '../components/PasswordInput'
-import { Button, DetailList, Field, Input, Notice, Tabs, useSubmit } from '../components/ui'
+import { Button, DetailList, Field, Input, Notice, Select, Tabs, useSubmit } from '../components/ui'
 import { tx } from '../lib/i18n'
-import { roleLabel } from '../lib/roles'
+import { ACCOUNT_TYPES, accountLabel } from '../lib/roles'
 import { isDark, setDark } from '../lib/theme'
 
 function ProfileForm() {
   const { profile, updateProfile } = useAuth()
   const { t } = useLanguage()
   const [name, setName] = useState(profile?.full_name || '')
+  const [business, setBusiness] = useState(profile?.business_name || '')
+  const [accountType, setAccountType] = useState(profile?.account_type || '')
   const [phone, setPhone] = useState(profile?.phone || '')
   const { busy, error, submit } = useSubmit(async () => {
-    await updateProfile({ full_name: name.trim(), phone: phone.trim() || null })
+    await updateProfile({ full_name: name.trim(), phone: phone.trim() || null, business_name: business.trim() || null, account_type: accountType || null })
     toast.success(t('settings.saved'))
   })
   return (
@@ -24,7 +26,15 @@ function ProfileForm() {
       <Field label={t('auth.fullName')} required><Input value={name} onChange={e => setName(e.target.value)} required pattern=".*\S.*" autoComplete="name" /></Field>
       <Field label={t('auth.email')} hint={t('settings.emailCannotChange')}><Input type="email" value={profile?.email || ''} disabled /></Field>
       <Field label={t('tenants.phone')} hint={tx('Shown on receipts and invoices')}><Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" /></Field>
-      <p className="text-sm text-gray-500">{tx('Role')}: {tx(roleLabel(profile?.role))}</p>
+      <Field label={tx('Business name')} hint={tx('Printed on receipts and invoices instead of your name')}><Input value={business} onChange={e => setBusiness(e.target.value)} autoComplete="organization" /></Field>
+      {profile?.role === 'super_admin' ? <p className="text-sm text-gray-500">{tx('Role')}: {accountLabel(profile)}</p> : (
+        <Field label={tx('You are')}>
+          <Select value={accountType} onChange={e => setAccountType(e.target.value)}>
+            <option value="">{tx('Select')}</option>
+            {Object.entries(ACCOUNT_TYPES).map(([value, label]) => <option key={value} value={value}>{tx(label)}</option>)}
+          </Select>
+        </Field>
+      )}
       <Button type="submit" disabled={busy}>{busy ? tx('Saving...') : t('settings.saveChanges')}</Button>
     </form>
   )

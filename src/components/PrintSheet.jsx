@@ -19,7 +19,7 @@ export default function PrintSheet({ title, number, lines, total, footer, onClos
             <p className="text-sm text-gray-500" dir="ltr">{number}</p>
           </div>
           <div className="text-sm text-end">
-            <p className="font-medium">{profile?.full_name}</p>
+            <p className="font-medium">{profile?.business_name || profile?.full_name}</p>
             <p className="text-gray-500" dir="ltr">{profile?.phone}</p>
             <p className="text-gray-500">{formatDate(todayISO())}</p>
           </div>

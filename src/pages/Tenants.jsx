@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   AlertTriangle, ArrowDownCircle, ArrowUpCircle, Banknote, CheckCircle, CheckCircle2, Clock, CreditCard, Edit2, Eye,
   FileText, FileX, Plus, Trash2, UserCheck, Users
 } from 'lucide-react'
-import { supabase, unwrap } from '../lib/supabase'
 import { useSupabase } from '../hooks/useSupabase'
 import { useLanguage } from '../contexts/LanguageContext'
 import DataTable from '../components/DataTable'
@@ -15,7 +14,6 @@ import StatusBadge from '../components/StatusBadge'
 import { Button, DeleteDialog, DetailList, Field, Form, IconButton, Input, PageHeader, Tabs, Textarea } from '../components/ui'
 import { formatCurrency } from '../lib/currency'
 import { formatDate, formatDateTime, formatMonth } from '../lib/dates'
-import { errorMessage } from '../lib/errors'
 import { tx } from '../lib/i18n'
 import { PAYMENT_TYPES, byId } from '../lib/labels'
 import { isDue, receivedOf, sumBy, totalDue, totalReceived } from '../lib/payments'
@@ -60,21 +58,12 @@ const ACTIVITIES = {
 function TenantDetails({ tenant, contracts, rooms }) {
   const { t } = useLanguage()
   const [tab, setTab] = useState('details')
-  const [data, setData] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    const of = table => supabase.from(table).select('*').eq('tenant_id', tenant.id)
-    Promise.all([
-      of('tenant_activities').order('created_at', { ascending: false }).then(unwrap),
-      of('payments').is('deleted_at', null).order('payment_month', { ascending: false }).then(unwrap),
-      of('deposits').then(unwrap)
-    ]).then(
-      ([activities, payments, deposits]) => { if (active) setData({ activities, payments, deposits }) },
-      err => toast.error(errorMessage(err))
-    )
-    return () => { active = false }
-  }, [tenant.id])
+  const own = rows => rows.filter(r => r.tenant_id === tenant.id)
+  const data = {
+    activities: own(useSupabase('tenant_activities').data),
+    payments: own(useSupabase('payments').data).sort((a, b) => b.payment_month.localeCompare(a.payment_month)),
+    deposits: own(useSupabase('deposits').data)
+  }
 
   return (
     <div className="space-y-5">
@@ -88,7 +77,7 @@ function TenantDetails({ tenant, contracts, rooms }) {
           [t('tenants.emergencyContact'), tenant.emergency_contact], [t('tenants.notes'), tenant.notes],
           [t('tenants.registered'), formatDate(tenant.created_at)]
         ]} />
-      ) : !data ? <Spinner /> : tab === 'timeline' ? (
+      ) : tab === 'timeline' ? (
         data.activities.length === 0 ? <p className="text-center text-gray-500 text-sm py-8">{tx('No activity yet')}</p> : (
           <ol className="space-y-4">
             {data.activities.map(a => {

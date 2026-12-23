@@ -1,6 +1,4 @@
-import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import toast from 'react-hot-toast'
 import {
   Building2, Home, DoorOpen, Users, DollarSign, AlertTriangle,
   Zap, TrendingUp, Clock, FileCheck, BarChart3, Bell
@@ -8,36 +6,20 @@ import {
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell
 } from 'recharts'
-import { supabase, fetchAll, unwrap } from '../lib/supabase'
-import { useAuth } from '../contexts/AuthContext'
+import { useSync } from '../hooks/useSync'
 import { useLanguage } from '../contexts/LanguageContext'
 import StatCard from '../components/StatCard'
 import Spinner from '../components/Spinner'
 import { formatCurrency } from '../lib/currency'
 import { currentMonth, daysUntil, formatDateTime, formatMonthShort, shiftMonth } from '../lib/dates'
-import { errorMessage } from '../lib/errors'
 import { tx } from '../lib/i18n'
 import { isDue, sumBy, totalDue, totalReceived } from '../lib/payments'
 
-async function loadDashboard(userId) {
-  const live = (table, columns) => fetchAll(() =>
-    supabase.from(table).select(columns).eq('user_id', userId).is('deleted_at', null).order('id'))
+const live = rows => rows.filter(r => !r.deleted_at)
 
-  const [buildings, apartments, rooms, tenants, payments, bills, contracts, activity] = await Promise.all([
-    live('buildings', 'id, name'),
-    live('apartments', 'id, building_id'),
-    live('rooms', 'id, status, apartment_id'),
-    live('tenants', 'id'),
-    live('payments', 'id, amount, amount_paid, payment_month, payment_date, status, payment_type'),
-    live('utility_bills', 'id, total_amount, is_paid'),
-    live('contracts', 'id, end_date, status'),
-    supabase.from('notifications').select('id, title, message, type, created_at')
-      .eq('user_id', userId).order('created_at', { ascending: false }).limit(5).then(unwrap)
-  ])
-  return { buildings, apartments, rooms, tenants, payments, bills, contracts, activity }
-}
-
-function summarize({ buildings, apartments, rooms, tenants, payments, bills, contracts }) {
+function summarize(tables) {
+  const [buildings, apartments, rooms, tenants, payments, bills, contracts] =
+    ['buildings', 'apartments', 'rooms', 'tenants', 'payments', 'utility_bills', 'contracts'].map(t => live(tables[t]))
   const month = currentMonth()
   const inMonth = (p, m) => p.payment_month.slice(0, 7) === m
   // By the day the money came in, like the Payments page, not by the month it was owed for.
@@ -93,24 +75,12 @@ const axis = { fontSize: 12, tick: { fill: 'var(--color-gray-500)' }, stroke: 'v
 const tooltipStyle = { background: 'var(--surface)', border: '1px solid var(--color-gray-200)', borderRadius: 8, color: 'var(--color-gray-800)' }
 
 export default function Dashboard() {
-  const { user } = useAuth()
   const { t, isRTL } = useLanguage()
-  const [data, setData] = useState(null)
-  const [failed, setFailed] = useState(false)
+  const { tables, ready } = useSync()
+  if (!ready) return <Spinner />
 
-  useEffect(() => {
-    let active = true
-    loadDashboard(user.id).then(
-      result => { if (active) setData(result) },
-      err => { if (active) { setFailed(true); toast.error(errorMessage(err)) } }
-    )
-    return () => { active = false }
-  }, [user.id])
-
-  if (failed) return <p className="text-center text-gray-500 py-16">{tx('Could not load the dashboard. Reload the page to try again.')}</p>
-  if (!data) return <Spinner />
-
-  const s = summarize(data)
+  const s = summarize(tables)
+  const activity = tables.notifications.slice(0, 5)
   const paymentData = [
     { name: tx('Paid'), value: s.paidCount, color: '#16a34a' },
     { name: tx('Due'), value: s.pendingCount, color: '#eab308' },
@@ -213,11 +183,11 @@ export default function Dashboard() {
         </Panel>
 
         <Panel title={<span className="flex items-center gap-2"><Bell className="h-4 w-4 text-gray-500" /> {t('dashboard.recentActivity')}</span>}>
-          {data.activity.length === 0 ? (
+          {activity.length === 0 ? (
             <p className="text-sm text-gray-500 text-center py-10">{t('dashboard.noNotifications')}</p>
           ) : (
             <ul className="divide-y divide-gray-100">
-              {data.activity.map(n => (
+              {activity.map(n => (
                 <li key={n.id} className="flex items-start gap-3 py-3">
                   <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${activityColors[n.type] || activityColors.info}`} />
                   <div className="min-w-0">
