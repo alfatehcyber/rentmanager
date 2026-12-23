@@ -7,7 +7,7 @@ import { tx } from '../lib/i18n'
 export default function Setup() {
   const { t, lang, toggleLang } = useLanguage()
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8 pt-[calc(2rem+var(--safe-top,0px))]">
+    <main className="min-h-screen bg-gray-50 px-4 py-8">
       <div className="max-w-2xl mx-auto space-y-5">
         <div className="flex items-center justify-between gap-3">
           <p className="flex items-center gap-2 font-bold text-gray-800"><Building2 className="h-6 w-6 text-blue-600" />{t('app.name')}</p>
